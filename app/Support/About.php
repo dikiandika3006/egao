@@ -139,6 +139,13 @@ class About
 
     public const CHANGELOG = [
         [
+            'date' => '1 Desember 2026',
+            'changes' => [
+                'Tindakan & tarif diganti sesuai Daftar Harga Perawatan Egao (sama untuk Batu dan Malang): 75 tindakan dalam 7 kategori (Pemeriksaan, Pedodonsia, Periodonsia, Konservasi, Prosthodonsia, Bedah Mulut, Orthodonsia). Tindakan yang tidak ada di daftar dinonaktifkan; riwayat tagihan tetap utuh.',
+                'Obat & barang jual dari daftar harga (antibiotik, analgesik, obat kumur, Tooth Mouse, floss, odol anak, dll.) ditambahkan ke Stok dengan harga jual; stok awal 0 dan perlu diisi lewat pembelian.',
+            ],
+        ],
+        [
             'date' => '28 November 2026',
             'changes' => [
                 'Kasir: tombol "Edit" di tab Menunggu pembayaran membuka pemeriksaan pasien langsung dalam Mode edit (ubah tindakan, harga, barang, diskon). Hanya untuk tagihan kunjungan yang belum dibayar sama sekali dan pengguna yang berhak.',

@@ -32,7 +32,8 @@ class PatientImportService
     /**
      * @return array{stats: array<string,int>, report: array<int,array<int,string>>, reportPath: string, error: ?string}
      */
-    public function import(string $file, int $clinicId, bool $dryRun = false): array
+    /** $branchId = penanda cabang asal pasien baru; null = diisi otomatis (PatientBranch::fillMissing). */
+    public function import(string $file, int $clinicId, bool $dryRun = false, ?int $branchId = null): array
     {
         $fail = fn (string $msg) => ['stats' => [], 'report' => [], 'reportPath' => '', 'error' => $msg];
 
@@ -130,6 +131,7 @@ class PatientImportService
 
             $insert[] = [
                 'clinic_id' => $clinicId,
+                'branch_id' => $branchId,
                 'medical_record_number' => $rm,
                 'name' => $rec['name'],
                 'gender' => str_starts_with(mb_strtolower(trim((string) ($r[$col['gender']] ?? ''))), 'l') ? 'L' : 'P',

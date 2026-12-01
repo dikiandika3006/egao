@@ -236,6 +236,14 @@ class Faq
         ],
         [
             'group' => 'Pasien, antrean & janji',
+            'q' => 'Apa arti label Batu / Malang pada pasien?',
+            'a' => 'Itu penanda cabang asal pasien. Pasien baru otomatis diberi cabang yang sedang aktif saat mendaftar; bisa diganti lewat Data pasien › Ubah › "Cabang pasien" (misalnya pasien pindah cabang). Penanda hanya untuk membedakan dan memfilter: pilih "Pasien Batu" atau "Pasien Malang" di samping kolom pencarian. Semua cabang tetap bisa mencari, membuka, dan melayani pasien cabang lain tanpa daftar ulang. Pasien lama ditandai otomatis dari kunjungan pertamanya; pasien tanpa riwayat kunjungan ditandai Batu.',
+            'where' => 'Data pasien',
+            'roles' => 'Semua peran',
+            'tags' => 'cabang asal pasien batu malang label penanda filter pindah cabang',
+        ],
+        [
+            'group' => 'Pasien, antrean & janji',
             'q' => 'Bagaimana aturan nomor rekam medis (No. RM)?',
             'a' => 'No. RM = huruf awal nama + nomor urut per huruf, mis. "Budi" → B-043 (gelar dr./drg. diabaikan). Kosongkan kolom No. RM saat mendaftar agar dibuat otomatis, atau ketik sendiri bila pasien sudah punya nomor; nomor yang sudah dipakai ditolak. Pencarian bisa memakai "b43", "B-043", atau nama. Pasien contoh lama tetap tampil "RM-00128".',
             'where' => 'Data pasien',

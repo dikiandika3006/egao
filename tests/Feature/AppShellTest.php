@@ -173,10 +173,11 @@ it('semua menu terbuka untuk owner', function (string $route) {
     actingWithBranch('owner', 'owner', 'all')->get(route($route))->assertOk();
 })->with(['antrean', 'pasien', 'rekam-medis', 'kasir', 'jadwal', 'laporan', 'pengeluaran', 'gaji', 'pengaturan', 'lainnya']);
 
-it('pasien tidak memiliki cabang dan nomor telepon disamarkan', function () {
+it('pasien hanya punya penanda cabang asal (bukan batas akses) dan nomor telepon disamarkan', function () {
     $rina = Patient::where('medical_record_number', 128)->first();
 
-    expect(Schema::hasColumn('patients', 'branch_id'))->toBeFalse()
+    // Sejak 1 Des 2026 branch_id = penanda cabang asal (nullable); data pasien tetap lintas cabang.
+    expect(Schema::hasColumn('patients', 'branch_id'))->toBeTrue()
         ->and($rina->maskedPhone())->toBe('0812 •••• 2741')
         ->and($rina->hasAllergy())->toBeTrue();
 });

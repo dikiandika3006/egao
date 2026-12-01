@@ -144,6 +144,7 @@ class About
                 'Tindakan & tarif diganti sesuai Daftar Harga Perawatan Egao (sama untuk Batu dan Malang): 75 tindakan dalam 7 kategori (Pemeriksaan, Pedodonsia, Periodonsia, Konservasi, Prosthodonsia, Bedah Mulut, Orthodonsia). Tindakan yang tidak ada di daftar dinonaktifkan; riwayat tagihan tetap utuh.',
                 'Obat & barang jual dari daftar harga (antibiotik, analgesik, obat kumur, Tooth Mouse, floss, odol anak, dll.) ditambahkan ke Stok dengan harga jual; stok awal 0 dan perlu diisi lewat pembelian.',
                 'Impor Excel rekam medis lama Cabang Batu lewat satu file SQL (perintah egao:sql-rekam-excel): pasien baru ditambahkan, telp/NIK/alamat yang kosong dilengkapi (data terisi & nama tidak diubah), No. RM lama MR0000xx diganti sesuai Excel, No. RM bentrok diberi nomor berikutnya. Tanggal kunjungan lama tampil di detail pasien sebagai "Kunjungan lama" (tanpa tindakan/tagihan, tidak masuk laporan).',
+                'Data pasien diberi penanda cabang asal (Batu/Malang): label di daftar & detail, filter "Pasien Batu/Malang", dan pilihan "Cabang pasien" di form (otomatis cabang aktif, bisa diubah). Pasien lama ditandai dari kunjungan pertama, sisanya Batu. Hanya penanda: semua cabang tetap bisa mencari dan melayani pasien mana pun.',
             ],
         ],
         [

@@ -5,10 +5,12 @@ namespace App\Livewire\Modules;
 use App\Enums\Role;
 use App\Livewire\Concerns\ModulePage;
 use App\Models\AuditLog;
+use App\Models\Branch;
 use App\Models\Patient;
 use App\Models\Visit;
 use App\Services\PatientImportService;
 use App\Support\BranchContext;
+use App\Support\PatientBranch;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
@@ -40,6 +42,10 @@ class Pasien extends Component
     #[Url(as: 'filter', except: '')]
     public string $filter = '';
 
+    /** Filter cabang asal pasien: '' semua, atau id cabang (penanda saja, bukan batas akses). */
+    #[Url(as: 'cabang', except: '')]
+    public string $branchFilter = '';
+
     public bool $showForm = false;
 
     public ?int $editingId = null;
@@ -59,6 +65,9 @@ class Pasien extends Component
 
     public function mount(): void
     {
+        // Pasien dari impor SQL/Excel tanpa penanda cabang → diisi dari jejak kunjungan (cadangan Batu).
+        PatientBranch::fillMissing($this->clinicId());
+
         if (request()->boolean('baru') && app(BranchContext::class)->is(Role::Admin, Role::Owner) && $this->canEditMenu()) {
             $this->create();
         }
@@ -73,6 +82,18 @@ class Pasien extends Component
     {
         $this->filter = $this->filter === 'rujukan' ? 'rujukan' : '';
         $this->resetPage();
+    }
+
+    public function updatedBranchFilter(): void
+    {
+        $this->branchFilter = $this->branches()->contains('id', (int) $this->branchFilter) ? (string) (int) $this->branchFilter : '';
+        $this->resetPage();
+    }
+
+    /** Cabang klinik untuk penanda & filter pasien. */
+    private function branches()
+    {
+        return Branch::where('clinic_id', $this->clinicId())->orderBy('id')->get();
     }
 
     public function open(int $id): void
@@ -133,7 +154,7 @@ class Pasien extends Component
         copy($this->importFile->getRealPath(), $local);
 
         try {
-            $result = $service->import($local, $this->clinicId());
+            $result = $service->import($local, $this->clinicId(), branchId: app(BranchContext::class)->id());
         } finally {
             @unlink($local);
         }
@@ -165,6 +186,7 @@ class Pasien extends Component
         $this->resetValidation();
         $this->editingId = null;
         $this->patient = [
+            'branch_id' => app(BranchContext::class)->id() ?? $this->branches()->first()?->id,
             'medical_record_number' => '', 'name' => '', 'gender' => 'P', 'birth_place' => '', 'birth_date' => '',
             'phone' => '', 'nik' => '', 'address' => '',
             'occupation' => '', 'emergency_contact' => '', 'allergies' => 'Tidak ada', 'referred_by' => '',
@@ -179,6 +201,7 @@ class Pasien extends Component
         $this->resetValidation();
         $this->editingId = $p->id;
         $this->patient = [
+            'branch_id' => $p->branch_id,
             'medical_record_number' => (string) $p->medical_record_number, 'name' => $p->name, 'gender' => $p->gender,
             'birth_place' => (string) $p->birth_place, 'birth_date' => (string) $p->birth_date?->toDateString(),
             'phone' => (string) $p->phone, 'nik' => (string) $p->nik, 'address' => (string) $p->address,
@@ -194,6 +217,7 @@ class Pasien extends Component
         $this->patient['medical_record_number'] = Patient::normalizeRm((string) ($this->patient['medical_record_number'] ?? ''));
 
         $data = $this->validate([
+            'patient.branch_id' => ['required', 'integer', Rule::exists('branches', 'id')->where('clinic_id', $this->clinicId())],
             'patient.medical_record_number' => [
                 'nullable', 'string', 'max:20', 'regex:/^[A-Z0-9][A-Z0-9\-\/.]*$/',
                 Rule::unique('patients', 'medical_record_number')->where('clinic_id', $this->clinicId())->ignore($this->editingId),
@@ -218,10 +242,11 @@ class Pasien extends Component
             'patient.medical_record_number.unique' => 'No. rekam medis sudah dipakai pasien lain.',
             'patient.medical_record_number.regex' => 'No. rekam medis hanya boleh huruf, angka, dan tanda "-".',
         ], [
-            'patient.medical_record_number' => 'no. rekam medis', 'patient.birth_place' => 'tempat lahir', 'patient.name' => 'nama', 'patient.birth_date' => 'tanggal lahir', 'patient.phone' => 'nomor telepon',
+            'patient.branch_id' => 'cabang', 'patient.medical_record_number' => 'no. rekam medis', 'patient.birth_place' => 'tempat lahir', 'patient.name' => 'nama', 'patient.birth_date' => 'tanggal lahir', 'patient.phone' => 'nomor telepon',
             'patient.nik' => 'NIK', 'patient.allergies' => 'alergi', 'patient.referred_by' => 'perujuk',
         ])['patient'];
 
+        $data['branch_id'] = (int) $data['branch_id'];
         $data['phone'] = filled($data['phone']) ? preg_replace('/[^0-9+]/', '', $data['phone']) : null;
         foreach (['nik', 'address', 'occupation', 'emergency_contact', 'referred_by', 'birth_place', 'birth_date'] as $f) {
             $data[$f] = filled($data[$f]) ? trim($data[$f]) : null;
@@ -283,7 +308,8 @@ class Pasien extends Component
         $patients = $this->query()
             ->search($this->search)
             ->when($this->filter === 'rujukan', fn ($q) => $q->whereNotNull('referred_by'))
-            ->with('latestVisit.branch')
+            ->when($this->branchFilter !== '', fn ($q) => $q->where('branch_id', (int) $this->branchFilter))
+            ->with(['latestVisit.branch', 'branch'])
             ->orderByDesc('updated_at')
             ->paginate(15);
 
@@ -310,6 +336,7 @@ class Pasien extends Component
             'detail' => $detail,
             'history' => $history,
             'legacy' => $legacy,
+            'branches' => $this->branches(),
             'canRegister' => $context->is(Role::Admin, Role::Owner) && $this->canEditMenu(),
             'canImport' => $context->is(Role::Owner),
         ]);

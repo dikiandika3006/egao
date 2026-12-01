@@ -9,12 +9,13 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
- * Pasien bersifat lintas cabang: sengaja tidak memiliki branch_id.
+ * Pasien bersifat lintas cabang: semua cabang bisa mencari & melayani pasien mana pun.
+ * branch_id = penanda cabang asal (Batu/Malang) untuk filter, bukan batas akses.
  */
 class Patient extends Model
 {
     protected $fillable = [
-        'clinic_id', 'medical_record_number', 'name', 'gender', 'birth_date', 'birth_place', 'phone', 'nik',
+        'clinic_id', 'branch_id', 'medical_record_number', 'name', 'gender', 'birth_date', 'birth_place', 'phone', 'nik',
         'address', 'occupation', 'emergency_contact', 'allergies', 'referred_by', 'ihs_patient_id',
         'registration_paid',
     ];
@@ -39,6 +40,12 @@ class Patient extends Model
     public function clinic(): BelongsTo
     {
         return $this->belongsTo(Clinic::class);
+    }
+
+    /** Cabang asal pasien (penanda/filter saja). */
+    public function branch(): BelongsTo
+    {
+        return $this->belongsTo(Branch::class);
     }
 
     public function visits(): HasMany

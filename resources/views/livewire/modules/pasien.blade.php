@@ -17,6 +17,12 @@
                     <option value="">Semua pasien</option>
                     <option value="rujukan">Rujukan drg luar</option>
                 </select>
+                <select wire:model.live="branchFilter" class="input sm:w-[170px]" aria-label="Filter cabang pasien">
+                    <option value="">Semua cabang</option>
+                    @foreach ($branches as $b)
+                        <option value="{{ $b->id }}">Pasien {{ $b->shortName() }}</option>
+                    @endforeach
+                </select>
             </div>
 
             <div class="hidden md:block">
@@ -34,7 +40,9 @@
                         @forelse ($patients as $p)
                             <tr wire:key="p-{{ $p->id }}" @class(['border-b border-line last:border-0', 'bg-leaf-50' => $detail?->id === $p->id])>
                                 <td class="py-3.5 pl-5">
-                                    <p class="font-semibold">{{ $p->name }}</p>
+                                    <p class="font-semibold">{{ $p->name }}
+                                        @if ($p->branch)<span class="pill ml-1 align-middle {{ $p->branch->badgeClass() }}">{{ $p->branch->shortName() }}</span>@endif
+                                    </p>
                                     <p class="mt-0.5 text-[11px] text-muted">
                                         {{ $p->rmCode() }}
                                         @if ($p->hasAllergy())<span class="ml-1 text-rose-ink">• Alergi {{ $p->allergies }}</span>@endif
@@ -83,7 +91,10 @@
                     <li wire:key="pm-{{ $p->id }}">
                         <button type="button" wire:click="open({{ $p->id }})" class="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left">
                             <span class="min-w-0">
-                                <span class="block truncate font-semibold">{{ $p->name }}</span>
+                                <span class="flex items-center gap-1.5">
+                                    <span class="truncate font-semibold">{{ $p->name }}</span>
+                                    @if ($p->branch)<span class="pill shrink-0 {{ $p->branch->badgeClass() }}">{{ $p->branch->shortName() }}</span>@endif
+                                </span>
                                 <span class="mt-0.5 block text-[11px] text-muted">{{ $p->rmCode() }} · {{ $p->ageLabel(true) }} @if ($p->hasAllergy())<span class="text-rose-ink">• Alergi</span>@endif</span>
                             </span>
                             <span class="text-muted" aria-hidden="true">→</span>
@@ -103,7 +114,9 @@
             <aside class="card p-5 lg:sticky lg:top-[96px] lg:max-h-[calc(100dvh-120px)] lg:overflow-y-auto">
                 <div class="flex items-start justify-between gap-3">
                     <div>
-                        <p class="text-[11px] text-muted">{{ $detail->rmCode() }}</p>
+                        <p class="text-[11px] text-muted">{{ $detail->rmCode() }}
+                            @if ($detail->branch)<span class="pill ml-1 {{ $detail->branch->badgeClass() }}">Pasien {{ $detail->branch->shortName() }}</span>@endif
+                        </p>
                         <h2 class="mt-1 text-xl font-semibold">{{ $detail->name }}</h2>
                         <p class="mt-1 text-sm text-muted">{{ $detail->genderLabel() }} · {{ $detail->ageLabel() }}</p>
                     </div>
@@ -192,6 +205,15 @@
                     <label class="label">No. rekam medis <span class="font-normal text-muted">(kosongkan = otomatis huruf awal nama + nomor, mis. B-043)</span></label>
                     <input type="text" wire:model="patient.medical_record_number" class="input uppercase" maxlength="20" placeholder="Otomatis">
                     <x-error for="patient.medical_record_number" />
+                </div>
+                <div>
+                    <label class="label">Cabang pasien</label>
+                    <select wire:model="patient.branch_id" class="input">
+                        @foreach ($branches as $b)
+                            <option value="{{ $b->id }}">{{ $b->name }}</option>
+                        @endforeach
+                    </select>
+                    <x-error for="patient.branch_id" />
                 </div>
                 <div>
                     <label class="label">Jenis kelamin</label>

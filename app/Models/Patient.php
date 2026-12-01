@@ -46,6 +46,12 @@ class Patient extends Model
         return $this->hasMany(Visit::class);
     }
 
+    /** Tanggal kunjungan sebelum aplikasi (catatan dari Excel lama). */
+    public function legacyVisits(): HasMany
+    {
+        return $this->hasMany(PatientLegacyVisit::class);
+    }
+
     public function latestVisit(): HasOne
     {
         return $this->hasOne(Visit::class)->latestOfMany('visit_date');

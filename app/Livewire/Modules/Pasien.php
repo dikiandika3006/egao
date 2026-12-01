@@ -296,6 +296,10 @@ class Pasien extends Component
                 ->limit(20)
                 ->get()
             : collect();
+        // $detail sudah dibatasi clinic_id lewat query().
+        $legacy = $detail
+            ? $detail->legacyVisits()->with('branch')->orderByDesc('visit_date')->get()
+            : collect();
 
         if ($detail) {
             $detail->makeVisible(['phone', 'nik']);
@@ -305,6 +309,7 @@ class Pasien extends Component
             'patients' => $patients,
             'detail' => $detail,
             'history' => $history,
+            'legacy' => $legacy,
             'canRegister' => $context->is(Role::Admin, Role::Owner) && $this->canEditMenu(),
             'canImport' => $context->is(Role::Owner),
         ]);

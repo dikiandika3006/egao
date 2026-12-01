@@ -259,6 +259,14 @@ class Faq
             'tags' => 'impor import excel xlsx assist.id upload unggah pasien massal',
         ],
         [
+            'group' => 'Pasien, antrean & janji',
+            'q' => 'Apa itu "Kunjungan lama" di detail pasien?',
+            'a' => 'Daftar tanggal kunjungan sebelum aplikasi dipakai, diambil dari Excel rekam medis lama Cabang Batu. Isinya hanya tanggal dan cabang (tanpa tindakan, dokter, atau tagihan), jadi tidak masuk laporan, kasir, maupun gaji. Saat impor, pasien yang sudah ada hanya dilengkapi telp/NIK/alamat yang masih kosong; nama yang ejaannya berbeda dengan Excel tidak diubah. Bila No. RM di Excel sudah dipakai pasien lain, pasien dari Excel diberi nomor berikutnya. Daftar pasien yang perlu dicek manual ada di laporan CSV hasil perintah server egao:sql-rekam-excel.',
+            'where' => 'Data pasien › detail pasien',
+            'roles' => 'Semua peran',
+            'tags' => 'kunjungan lama riwayat excel rekam medis batu impor sql catatan',
+        ],
+        [
             'group' => 'Akun & pengaturan',
             'q' => 'Mengatur menu apa saja yang boleh dibuka tiap peran',
             'a' => 'Buka Pengaturan › tab "Hak akses peran". Tabel berisi semua menu dengan blok warna untuk tiap peran (Admin / Asisten, Dokter). Lihat = menu tampil dan halaman bisa dibuka. Edit = boleh menambah/mengubah data (bila mati, tombol ubah hilang dan aksi tulis ditolak). Keuangan = angka rupiah tampil (bila mati tertulis Rp•••); Kasir, Laporan, Pengeluaran, dan Tarif gaji seluruhnya angka uang sehingga ikut izin Lihat. Mematikan Lihat otomatis mematikan Edit & Keuangan. Tekan "Simpan hak akses"; "Kembalikan bawaan" memulihkan pengaturan awal. Owner selalu akses penuh dan tidak bisa dibatasi. Setiap perubahan tercatat di Jejak audit.',

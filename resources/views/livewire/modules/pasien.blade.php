@@ -164,6 +164,18 @@
                         <li class="text-sm text-muted">Belum pernah berkunjung.</li>
                     @endforelse
                 </ol>
+
+                @if ($legacy->isNotEmpty())
+                    <h3 class="mt-7 font-semibold">Kunjungan lama <span class="text-xs font-normal text-muted">(catatan sebelum aplikasi · {{ $legacy->count() }}×)</span></h3>
+                    <p class="mt-1 text-xs text-muted">Hanya tanggal dari data Excel lama, tanpa tindakan atau tagihan.</p>
+                    <ul class="mt-3 flex flex-wrap gap-1.5">
+                        @foreach ($legacy as $lv)
+                            <li wire:key="lv-{{ $lv->id }}" class="rounded-lg bg-mist px-2.5 py-1 text-xs">
+                                {{ $lv->visit_date->translatedFormat('j M Y') }}@if ($lv->branch) <span class="text-muted">· {{ $lv->branch->shortName() }}</span>@endif
+                            </li>
+                        @endforeach
+                    </ul>
+                @endif
             </aside>
         @endif
     </div>

@@ -90,14 +90,22 @@ it('owner di semua cabang melihat riwayat kedua cabang', function () {
         ->assertSee('Pembeli Batu')->assertSee('Pembeli Malang');
 });
 
-it('tagihan lunas menampilkan tombol Kirim WA dengan PDF kwitansi', function () {
+it('tagihan lunas menampilkan tombol Cetak, PDF, dan Kirim WA ke nomor pasien', function () {
     $batu = $this->branches->first();
     $invoice = tagihanLunas($batu, 'Pembeli WA', now()->subDay(), 'KW/UJI/0009');
+    $pasien = \App\Models\Patient::first();
+    $pasien->update(['phone' => '0812-3456-7890']);
+    $invoice->update(['patient_id' => $pasien->id, 'buyer_name' => null]);
     riwayatLogin($batu->id);
 
     Livewire::test(Kasir::class)->set('tab', 'riwayat')
         ->call('open', $invoice->id)
-        ->assertSee('Kirim WA')
+        ->assertSee('Kirim WA')->assertSee('Unduh PDF kwitansi KW/UJI/0009')
         ->assertSee('Kwitansi-KW-UJI-0009.pdf')
-        ->assertSee(route('kasir.kwitansi', $invoice->receipts()->first()), false);
+        ->assertSee(route('kasir.kwitansi', $invoice->receipts()->first()), false)
+        ->assertSee('6281234567890', false);
+
+    $r = $invoice->receipts()->first();
+    expect($r->hasPatientWhatsapp())->toBeTrue()
+        ->and($r->whatsappUrl())->toStartWith('https://wa.me/6281234567890?text=')->toContain('KW%2FUJI%2F0009');
 });

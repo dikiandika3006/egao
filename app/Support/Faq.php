@@ -433,7 +433,7 @@ class Faq
         [
             'group' => 'Kasir & pembayaran',
             'q' => 'Bagaimana mengirim kwitansi lewat WhatsApp?',
-            'a' => 'Di Kasir, pilih tagihan lunas, lalu tekan "Kirim WA" di sebelah "Cetak kwitansi". Menu Bagikan perangkat terbuka dengan file PDF kwitansi sudah terlampir; pilih WhatsApp, lalu pilih kontak pasien. Berjalan di HP/tablet dan di Chrome/Edge Windows (perlu WhatsApp terpasang). Bila perangkat tidak mendukung, muncul pesan: unduh PDF lewat "Cetak kwitansi" lalu kirim manual.',
+            'a' => 'Di Kasir, pilih tagihan lunas. Di bawah tagihan ada tiga tombol: "Cetak" (buka PDF untuk dicetak), "PDF" (unduh file kwitansi), dan "Kirim WA". "Kirim WA" mengunduh PDF kwitansi lalu membuka chat WhatsApp ke nomor pasien yang tercatat dengan pesan kwitansi sudah terisi; tekan ikon lampiran, pilih file PDF yang baru terunduh (Kwitansi-…pdf), lalu kirim. WhatsApp tidak mengizinkan file dilampirkan otomatis lewat link. Bila nomor pasien belum tercatat (mis. pembeli umum), pilih kontaknya sendiri.',
             'where' => 'Kasir',
             'roles' => 'Owner, Admin',
             'tags' => 'whatsapp wa kirim share bagikan kwitansi pdf struk',

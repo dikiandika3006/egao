@@ -141,7 +141,7 @@ class About
         [
             'date' => '2 Desember 2026',
             'changes' => [
-                'Kasir: tombol "Kirim WA" di sebelah "Cetak kwitansi" membuka menu Bagikan perangkat dengan PDF kwitansi terlampir (pilih WhatsApp & kontak). Perangkat yang tidak mendukung diberi pesan untuk unduh lalu kirim manual.',
+                'Kasir: kwitansi kini punya tombol berikon "Cetak", "PDF" (unduh), dan "Kirim WA". "Kirim WA" mengunduh PDF lalu membuka chat WhatsApp ke nomor pasien yang tercatat dengan pesan kwitansi terisi; PDF dilampirkan manual.',
             ],
         ],
         [

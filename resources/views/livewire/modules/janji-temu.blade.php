@@ -116,7 +116,8 @@
     @endif
 
     {{-- Daftar janji hari terpilih --}}
-    <section class="card mt-6 overflow-hidden">
+    {{-- Tanpa overflow-hidden: menu ⋯ (Tidak datang / Batalkan) di baris terakhir tidak boleh terpotong. --}}
+    <section class="card mt-6">
         <div class="flex items-center justify-between px-5 pt-5">
             <h2 class="text-lg font-semibold">{{ $day->isToday() ? 'Hari ini, ' : '' }}{{ $day->translatedFormat('l, j F Y') }}</h2>
             <span class="pill bg-leaf-100 text-brand-600">{{ $appointments->where('status', Appointment::SCHEDULED)->count() }} terjadwal</span>

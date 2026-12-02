@@ -214,7 +214,34 @@
                 @endif
 
                 @foreach ($invoice->receipts as $r)
-                    <a href="{{ route('kasir.kwitansi', $r) }}" target="_blank" class="btn-soft mt-4 w-full">Cetak kwitansi {{ $r->code }}</a>
+                    {{-- Kirim WA: PDF diambil lalu dibagikan lewat menu Bagikan perangkat (Web Share API) agar file ikut terlampir. --}}
+                    <div wire:key="rcpt-{{ $r->id }}" class="mt-4 grid grid-cols-2 gap-2"
+                         x-data="{
+                            busy: false,
+                            async shareWa() {
+                                const name = @js('Kwitansi-'.str_replace('/', '-', $r->code).'.pdf');
+                                if (! navigator.canShare || ! navigator.canShare({ files: [new File([''], name, { type: 'application/pdf' })] })) {
+                                    $dispatch('toast', { message: 'Perangkat ini tidak mendukung kirim file. Unduh PDF lewat Cetak kwitansi lalu kirim manual.' });
+                                    return;
+                                }
+                                this.busy = true;
+                                try {
+                                    const res = await fetch(@js(route('kasir.kwitansi', $r)), { credentials: 'same-origin' });
+                                    if (! res.ok) throw new Error('gagal');
+                                    const file = new File([await res.blob()], name, { type: 'application/pdf' });
+                                    await navigator.share({ files: [file], title: name, text: @js('Kwitansi '.$r->code.' – '.$r->branch?->clinic?->name) });
+                                } catch (e) {
+                                    if (e.name !== 'AbortError') $dispatch('toast', { message: 'Kwitansi gagal dikirim. Coba lagi atau unduh lewat Cetak kwitansi.' });
+                                } finally {
+                                    this.busy = false;
+                                }
+                            }
+                         }">
+                        <a href="{{ route('kasir.kwitansi', $r) }}" target="_blank" class="btn-soft w-full">Cetak kwitansi {{ $r->code }}</a>
+                        <button type="button" class="btn-soft w-full" x-on:click="shareWa" x-bind:disabled="busy">
+                            <span x-text="busy ? 'Menyiapkan…' : 'Kirim WA'">Kirim WA</span>
+                        </button>
+                    </div>
                 @endforeach
             </aside>
         @endif

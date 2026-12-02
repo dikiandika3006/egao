@@ -89,3 +89,15 @@ it('owner di semua cabang melihat riwayat kedua cabang', function () {
     Livewire::test(Kasir::class)->set('tab', 'riwayat')
         ->assertSee('Pembeli Batu')->assertSee('Pembeli Malang');
 });
+
+it('tagihan lunas menampilkan tombol Kirim WA dengan PDF kwitansi', function () {
+    $batu = $this->branches->first();
+    $invoice = tagihanLunas($batu, 'Pembeli WA', now()->subDay(), 'KW/UJI/0009');
+    riwayatLogin($batu->id);
+
+    Livewire::test(Kasir::class)->set('tab', 'riwayat')
+        ->call('open', $invoice->id)
+        ->assertSee('Kirim WA')
+        ->assertSee('Kwitansi-KW-UJI-0009.pdf')
+        ->assertSee(route('kasir.kwitansi', $invoice->receipts()->first()), false);
+});

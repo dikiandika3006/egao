@@ -432,6 +432,14 @@ class Faq
         ],
         [
             'group' => 'Kasir & pembayaran',
+            'q' => 'Bagaimana mengirim kwitansi lewat WhatsApp?',
+            'a' => 'Di Kasir, pilih tagihan lunas, lalu tekan "Kirim WA" di sebelah "Cetak kwitansi". Menu Bagikan perangkat terbuka dengan file PDF kwitansi sudah terlampir; pilih WhatsApp, lalu pilih kontak pasien. Berjalan di HP/tablet dan di Chrome/Edge Windows (perlu WhatsApp terpasang). Bila perangkat tidak mendukung, muncul pesan: unduh PDF lewat "Cetak kwitansi" lalu kirim manual.',
+            'where' => 'Kasir',
+            'roles' => 'Owner, Admin',
+            'tags' => 'whatsapp wa kirim share bagikan kwitansi pdf struk',
+        ],
+        [
+            'group' => 'Kasir & pembayaran',
             'q' => 'Bagaimana memberi diskon?',
             'a' => 'Diskon diberikan dokter penanggung jawab saat pemeriksaan: di kartu total, buka "Diskon", isi nominal dan alasannya, lalu kirim ke kasir. Batas diskon dokter (% dari subtotal) diatur Owner di Pengaturan › Aplikasi. Admin/Asisten tidak bisa memberi atau mengubah diskon, baik di pemeriksaan maupun di Kasir; mereka mencatat pembayaran dan mencetak kwitansi. Owner tetap bisa memberi diskon di Kasir tanpa batas, selama belum ada pembayaran. Bagi hasil dokter dihitung dari harga setelah diskon.',
             'where' => 'Rekam medis › Periksa · Kasir · Pengaturan › Aplikasi',

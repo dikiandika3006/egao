@@ -139,6 +139,12 @@ class About
 
     public const CHANGELOG = [
         [
+            'date' => '2 Desember 2026',
+            'changes' => [
+                'Kasir: tombol "Kirim WA" di sebelah "Cetak kwitansi" membuka menu Bagikan perangkat dengan PDF kwitansi terlampir (pilih WhatsApp & kontak). Perangkat yang tidak mendukung diberi pesan untuk unduh lalu kirim manual.',
+            ],
+        ],
+        [
             'date' => '1 Desember 2026',
             'changes' => [
                 'Tindakan & tarif diganti sesuai Daftar Harga Perawatan Egao (sama untuk Batu dan Malang): 75 tindakan dalam 7 kategori (Pemeriksaan, Pedodonsia, Periodonsia, Konservasi, Prosthodonsia, Bedah Mulut, Orthodonsia). Tindakan yang tidak ada di daftar dinonaktifkan; riwayat tagihan tetap utuh.',

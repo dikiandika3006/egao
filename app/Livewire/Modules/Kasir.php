@@ -146,6 +146,40 @@ class Kasir extends Component
     }
 
     /**
+     * Hapus satu transaksi yang salah (khusus Owner): tagihan, pembayaran, kwitansi, kunjungan & rekam medisnya; stok kembali.
+     * Backup otomatis dulu (TransactionDeletionService).
+     */
+    public function hapusTransaksi(int $id, \App\Services\TransactionDeletionService $deletion): void
+    {
+        abort_unless(app(BranchContext::class)->is(Role::Owner), 403);
+        $invoice = $this->query()->findOrFail($id);
+
+        try {
+            $deletion->delete($invoice);
+        } catch (\Throwable $e) {
+            report($e);
+            $this->toast('Gagal menghapus transaksi: '.$e->getMessage());
+
+            return;
+        }
+
+        $this->selected = null;
+        $this->toast('Transaksi dihapus, stok dikembalikan. Backup sebelum hapus tersimpan.');
+    }
+
+    private function deleteConfirmText(Invoice $invoice): string
+    {
+        $text = "Hapus PERMANEN transaksi {$invoice->payerName()} (".Format::rupiah($invoice->total).')? Tagihan, pembayaran, dan kwitansi dihapus; stok obat/bahan dikembalikan.';
+        if ($counts = app(\App\Services\TransactionDeletionService::class)->visitCounts($invoice)) {
+            $text .= ' Kunjungan ikut dihapus: '.collect($counts)->filter()->map(fn ($n, $label) => "{$n} {$label}")->implode(', ').'.';
+        } elseif ($invoice->visit_id) {
+            $text .= ' Kunjungan tidak dihapus karena masih punya tagihan lain.';
+        }
+
+        return $text.' Backup dibuat otomatis sebelum dihapus.';
+    }
+
+    /**
      * Diskon diberikan dokter di pemeriksaan (ExamService). Di Kasir hanya Owner yang boleh memberi/mengubah diskon;
      * Admin/Asisten hanya mencatat pembayaran & mencetak kwitansi.
      */
@@ -434,6 +468,8 @@ class Kasir extends Component
             'allMethods' => Payment::METHODS,
             'maxDiscount' => $invoice ? $this->maxDiscount($invoice) : 0,
             'canDiscount' => $this->canDiscount(),
+            // Hapus transaksi khusus Owner; teks konfirmasi menyebut data kunjungan yang ikut terhapus.
+            'deleteConfirm' => $invoice && $context->is(Role::Owner) ? $this->deleteConfirmText($invoice) : null,
             'directPatient' => $this->showDirectSale && ($this->direct['patient_id'] ?? null) ? \App\Models\Patient::where('clinic_id', $this->clinicId())->find($this->direct['patient_id']) : null,
             'directResults' => $this->showDirectSale && mb_strlen(trim($this->directSearch)) >= 2 ? \App\Models\Patient::where('clinic_id', $this->clinicId())->search($this->directSearch)->limit(6)->get() : collect(),
             'goodsOptions' => $invoice && $invoice->paid === 0 && $invoice->status === Invoice::STATUS_UNPAID

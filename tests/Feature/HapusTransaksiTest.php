@@ -88,3 +88,35 @@ it('penjualan langsung tanpa kunjungan juga bisa dihapus', function () {
 
     expect(Invoice::find($sale->id))->toBeNull()->and(Visit::find($this->visit->id))->not->toBeNull();
 });
+
+it('owner menghapus transaksi lewat tombol di Kasir', function () {
+    $owner = \App\Models\User::where('username', 'owner')->firstOrFail();
+    $this->actingAs($owner);
+    session([\App\Support\BranchContext::SESSION_ROLE => 'owner', \App\Support\BranchContext::SESSION_BRANCH => $this->batu->id]);
+
+    \Livewire\Livewire::test(\App\Livewire\Modules\Kasir::class)
+        ->call('open', $this->invoice->id)
+        ->assertSee('Hapus transaksi')
+        ->call('hapusTransaksi', $this->invoice->id)
+        ->assertSet('selected', null);
+
+    expect(Invoice::find($this->invoice->id))->toBeNull()
+        ->and(Visit::find($this->visit->id))->toBeNull()
+        ->and($this->stock->available($this->drug->id, $this->batu->id))->toBe($this->drugBefore)
+        ->and($this->stock->available($this->bahan->id, $this->batu->id))->toBe(5)
+        ->and(File::files($this->dir))->toHaveCount(1);
+});
+
+it('admin tidak melihat dan tidak bisa memakai tombol hapus transaksi', function () {
+    $admin = \App\Models\User::where('username', 'admin')->firstOrFail();
+    $this->actingAs($admin);
+    session([\App\Support\BranchContext::SESSION_ROLE => 'admin', \App\Support\BranchContext::SESSION_BRANCH => $this->batu->id]);
+
+    \Livewire\Livewire::test(\App\Livewire\Modules\Kasir::class)
+        ->call('open', $this->invoice->id)
+        ->assertDontSee('Hapus transaksi')
+        ->call('hapusTransaksi', $this->invoice->id)
+        ->assertForbidden();
+
+    expect(Invoice::find($this->invoice->id))->not->toBeNull();
+});

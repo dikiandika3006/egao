@@ -400,6 +400,14 @@ class Faq
         // ── Kasir ────────────────────────────────────────────────────
         [
             'group' => 'Kasir',
+            'q' => 'Bagaimana menghapus transaksi yang salah?',
+            'a' => 'Khusus Owner. Buka Kasir, klik tagihannya (tab mana saja, termasuk Riwayat), lalu di panel rincian paling bawah tekan "Hapus transaksi" dan baca konfirmasinya. Yang terhapus permanen: tagihan, pembayaran, kwitansi, serta kunjungan dan rekam medisnya (diagnosis, resep, odontogram). Bila kunjungan masih punya tagihan lain, kunjungannya tidak ikut dihapus. Stok obat/barang dan bahan tindakan dikembalikan otomatis. Sebelum menghapus, aplikasi membuat backup database (bisa dipulihkan lewat panel Backup & Restore), dan penghapusan tercatat di jejak audit. Gunakan hanya untuk data yang benar-benar salah/uji; untuk koreksi biasa cukup ubah tagihan atau batalkan.',
+            'where' => 'Kasir › rincian tagihan › Hapus transaksi',
+            'roles' => 'Owner',
+            'tags' => 'hapus delete transaksi tagihan pembayaran kwitansi salah uji batal stok kembali',
+        ],
+        [
+            'group' => 'Kasir',
             'q' => 'Kapan biaya admin dan biaya pendaftaran ditagih?',
             'a' => '"Biaya admin" (bawaan Rp5.000) otomatis masuk setiap tagihan pemeriksaan yang ada tindakannya. Pasien baru juga kena "Biaya pendaftaran & kartu" (bawaan Rp5.000) sekali saja, jadi kunjungan pertamanya Rp10.000; setelah tagihan itu dibayar, pasien tercatat sebagai pasien lama. Semua pasien yang sudah ada sebelum 27 Nov 2026 (termasuk impor Assist.id) dianggap pasien lama. Tidak ada biaya admin untuk penjualan langsung, tindakan Rp0 (garansi), atau pembayaran cicilan. Biaya admin tidak masuk bagi hasil dokter. Bila pasien ternyata pasien lama, tekan ✕ pada baris "Biaya pendaftaran & kartu" di Kasir sebelum ada pembayaran: pasien dicatat sebagai pasien lama dan tidak ditagih pendaftaran lagi. Nominal diatur di Master data › Tarif gaji & bagi hasil (0 = tidak dipakai).',
             'where' => 'Kasir',

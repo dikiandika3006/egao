@@ -612,7 +612,7 @@ class ExamService
 
     public const ADMIN_FEE_NAME = 'Biaya admin';
 
-    public const REGISTRATION_FEE_NAME = 'Biaya pendaftaran & kartu';
+    public const REGISTRATION_FEE_NAME = 'Biaya pendaftaran';
 
     /**
      * Biaya admin (aturan Owner 27 Nov): Rp admin_fee tiap transaksi tindakan, plus registration_fee sekali untuk

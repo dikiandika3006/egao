@@ -148,7 +148,7 @@
                                 <div class="border-t border-line pt-3">
                                     <label class="label">Biaya admin per transaksi tindakan</label>
                                     <x-money model="shares.roles.admin_fee" placeholder="5000" />
-                                    <label class="label mt-3">Biaya pendaftaran & kartu (pasien baru)</label>
+                                    <label class="label mt-3">Biaya pendaftaran (pasien baru)</label>
                                     <x-money model="shares.roles.registration_fee" placeholder="5000" />
                                     <p class="mt-1 text-[11px] text-muted">Otomatis masuk tagihan pemeriksaan yang ada tindakannya; pendaftaran hanya sekali untuk pasien baru. Tidak untuk penjualan langsung atau tindakan Rp0 (garansi), dan tidak masuk bagi hasil. 0 = tidak dipakai.</p>
                                 </div>

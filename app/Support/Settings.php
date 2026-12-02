@@ -34,7 +34,7 @@ class Settings
         'doctor_sitting_threshold' => '100000',
         // Biaya admin tiap transaksi tindakan (bukan penjualan langsung / tindakan Rp0).
         'admin_fee' => '5000',
-        // Biaya pendaftaran & kartu, sekali untuk pasien baru (pasien lama/impor tidak ditagih).
+        // Biaya pendaftaran, sekali untuk pasien baru (pasien lama/impor tidak ditagih).
         'registration_fee' => '5000',
         // Margin bawaan harga jual obat/produk (% di atas HPP).
         'default_margin_percent' => '0',

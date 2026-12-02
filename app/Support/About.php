@@ -141,7 +141,7 @@ class About
         [
             'date' => '2 Desember 2026',
             'changes' => [
-                'Kasir: kwitansi kini punya tombol berikon "Cetak", "PDF" (unduh), dan "Kirim WA". "Kirim WA" mengunduh PDF lalu membuka chat WhatsApp ke nomor pasien yang tercatat dengan pesan kwitansi terisi; PDF dilampirkan manual.',
+                'Kasir: kwitansi kini punya tombol berikon "Cetak", "PDF" (unduh), dan "Kirim WA". "Kirim WA" membuka chat WhatsApp ke nomor pasien yang tercatat berisi pesan + link unduh kwitansi (berlaku 7 hari, tanpa login, tidak berlaku untuk kwitansi batal).',
             ],
         ],
         [

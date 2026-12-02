@@ -214,19 +214,8 @@
                 @endif
 
                 @foreach ($invoice->receipts as $r)
-                    {{-- Kirim WA: PDF diunduh lalu chat WA ke nomor pasien tercatat dibuka (wa.me tidak bisa membawa file). --}}
-                    <div wire:key="rcpt-{{ $r->id }}" class="mt-4 grid grid-cols-3 gap-2"
-                         x-data="{
-                            sendWa() {
-                                // 1) Unduh PDF kwitansi, 2) buka chat WA pasien (nomor tercatat) dengan pesan terisi; admin melampirkan PDF-nya.
-                                const a = document.createElement('a');
-                                a.href = @js(route('kasir.kwitansi', $r));
-                                a.download = @js($r->fileName());
-                                document.body.appendChild(a); a.click(); a.remove();
-                                window.open(@js($r->whatsappUrl()), '_blank', 'noopener');
-                                $dispatch('toast', { message: @js($r->hasPatientWhatsapp() ? 'PDF terunduh. Di chat WA pasien, tekan lampiran lalu pilih file '.$r->fileName().'.' : 'Nomor WA pasien belum tercatat: pilih kontak sendiri, lalu lampirkan file '.$r->fileName().'.') });
-                            }
-                         }">
+                    {{-- Kirim WA: chat WA ke nomor pasien tercatat berisi pesan + link sementara kwitansi (Receipt::whatsappUrl). --}}
+                    <div wire:key="rcpt-{{ $r->id }}" class="mt-4 grid grid-cols-3 gap-2">
                         <p class="col-span-3 text-xs text-muted">Kwitansi {{ $r->code }}</p>
                         <a href="{{ route('kasir.kwitansi', $r) }}" target="_blank" class="btn-soft w-full px-2" title="Cetak kwitansi {{ $r->code }}">
                             <svg class="h-4 w-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6 9V3h12v6M6 18H4a1 1 0 0 1-1-1v-6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v6a1 1 0 0 1-1 1h-2M6 14h12v7H6z"/></svg>
@@ -236,10 +225,10 @@
                             <svg class="h-4 w-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
                             PDF
                         </a>
-                        <button type="button" class="btn-soft w-full px-2" x-on:click="sendWa" title="Unduh PDF & buka chat WA {{ $r->invoice->payerName() }}">
+                        <a href="{{ $r->whatsappUrl() }}" target="_blank" rel="noopener" class="btn-soft w-full px-2" title="Kirim link kwitansi ke WA {{ $r->invoice->payerName() }}{{ $r->hasPatientWhatsapp() ? '' : ' (nomor belum tercatat, pilih kontak sendiri)' }}">
                             <svg class="h-4 w-4 shrink-0" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.8 11.9 11.9 0 0 0 4.6 4c1.7.7 2.3.8 3.2.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.2-.2-.4-.3Z"/></svg>
                             Kirim WA
-                        </button>
+                        </a>
                     </div>
                 @endforeach
             </aside>

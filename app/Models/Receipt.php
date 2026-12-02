@@ -33,20 +33,35 @@ class Receipt extends Model
         return 'Kwitansi-'.str_replace('/', '-', $this->code).'.pdf';
     }
 
+    /** Lama link kwitansi untuk pasien berlaku. */
+    public const SHARE_DAYS = 7;
+
+    /** Link sementara (bertanda tangan) untuk membuka PDF kwitansi tanpa login. */
+    public function sharedUrl(): string
+    {
+        return \Illuminate\Support\Facades\URL::temporarySignedRoute(
+            'kwitansi.bagikan', now()->addDays(self::SHARE_DAYS), ['receipt' => $this]
+        );
+    }
+
     /**
-     * Link wa.me ke nomor pasien yang tercatat berisi pesan kwitansi (file PDF dilampirkan manual oleh admin).
+     * Link wa.me ke nomor pasien yang tercatat berisi pesan + link sementara kwitansi.
      * Nomor 08xx → 628xx. Tanpa nomor valid → wa.me tanpa tujuan (kontak dipilih sendiri).
      */
     public function whatsappUrl(): string
     {
         $invoice = $this->invoice;
-        $patient = $invoice?->payerPatient();
-        $digits = preg_replace('/\D/', '', (string) $patient?->phone);
+        $digits = preg_replace('/\D/', '', (string) $invoice?->payerPatient()?->phone);
         $number = strlen($digits) < 9 ? '' : (str_starts_with($digits, '0') ? '62'.substr($digits, 1) : $digits);
 
+        $name = trim(preg_replace('/\s+/', ' ', (string) $invoice?->payerName())) ?: 'Bapak/Ibu';
         $total = $invoice && ! \App\Support\Format::masked() ? ' sebesar '.\App\Support\Format::rupiah($invoice->total) : '';
-        $text = 'Halo '.($invoice?->payerName() ?? 'Bapak/Ibu').', terima kasih telah berkunjung ke Egao Dental Care '
-            .$this->branch?->shortName().". Berikut kwitansi pembayaran {$this->code}{$total}. Semoga lekas sehat.";
+
+        $text = "Halo, {$name}!\n\n"
+            .'Berikut kwitansi pembayaran Anda di Egao Dental Care '.$this->branch?->shortName()
+            ." dengan nomor {$this->code}{$total}.\n\n"
+            ."Unduh kwitansi (berlaku ".self::SHARE_DAYS." hari):\n".$this->sharedUrl()."\n\n"
+            .'Terima kasih, semoga sehat selalu.';
 
         return 'https://wa.me/'.$number.'?text='.rawurlencode($text);
     }

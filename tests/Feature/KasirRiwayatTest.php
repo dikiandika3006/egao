@@ -3,6 +3,7 @@
 use App\Livewire\Modules\Kasir;
 use App\Models\Branch;
 use App\Models\Invoice;
+use App\Models\Receipt;
 use App\Models\User;
 use App\Support\Access;
 use App\Support\BranchContext;
@@ -101,11 +102,29 @@ it('tagihan lunas menampilkan tombol Cetak, PDF, dan Kirim WA ke nomor pasien', 
     Livewire::test(Kasir::class)->set('tab', 'riwayat')
         ->call('open', $invoice->id)
         ->assertSee('Kirim WA')->assertSee('Unduh PDF kwitansi KW/UJI/0009')
-        ->assertSee('Kwitansi-KW-UJI-0009.pdf')
+        ->assertSee('kwitansi%2F', false)
         ->assertSee(route('kasir.kwitansi', $invoice->receipts()->first()), false)
         ->assertSee('6281234567890', false);
 
     $r = $invoice->receipts()->first();
     expect($r->hasPatientWhatsapp())->toBeTrue()
         ->and($r->whatsappUrl())->toStartWith('https://wa.me/6281234567890?text=')->toContain('KW%2FUJI%2F0009');
+});
+
+it('link kwitansi WA bisa dibuka pasien tanpa login, tapi tidak tanpa tanda tangan atau setelah kedaluwarsa', function () {
+    $batu = $this->branches->first();
+    $receipt = tagihanLunas($batu, 'Pembeli Link', now(), 'KW/UJI/0010')->receipts()->first();
+    $url = $receipt->sharedUrl();
+
+    expect($receipt->whatsappUrl())->toContain(rawurlencode($url));
+
+    $this->get($url)->assertOk()->assertHeader('content-type', 'application/pdf');
+    $this->get(route('kwitansi.bagikan', $receipt))->assertForbidden();
+
+    $this->travel(Receipt::SHARE_DAYS + 1)->days();
+    $this->get($url)->assertForbidden();
+    $this->travelBack();
+
+    $receipt->update(['voided_at' => now(), 'void_reason' => 'uji']);
+    $this->get($receipt->sharedUrl())->assertStatus(410);
 });

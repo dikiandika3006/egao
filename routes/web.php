@@ -21,6 +21,11 @@ Route::middleware('guest')->group(function () {
     Route::get('/masuk', Login::class)->name('login');
 });
 
+// Kwitansi untuk pasien lewat WA: tanpa login, hanya dengan link bertanda tangan yang kedaluwarsa (Receipt::sharedUrl()).
+Route::get('/kwitansi/{receipt}', [ReceiptPdfController::class, 'shared'])
+    ->middleware(['signed', 'throttle:30,1'])
+    ->name('kwitansi.bagikan');
+
 Route::middleware('auth')->group(function () {
     Route::get('/pilih-cabang', SelectBranch::class)->name('select-branch');
 

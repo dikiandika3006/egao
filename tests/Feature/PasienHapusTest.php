@@ -86,8 +86,11 @@ it('pasien yang sudah punya rekam medis tidak bisa dihapus dan tombolnya tidak t
 
     Livewire::test(Pasien::class)
         ->set('search', $lama->medical_record_number)
-        ->assertDontSeeHtml('askDelete('.$lama->id.')')
+        ->assertSeeHtml('askDelete('.$lama->id.')')
         ->call('askDelete', $lama->id)
+        ->assertSee('Pasien tidak bisa dihapus')
+        ->assertSee('sudah ada rekam medis / tindakan')
+        ->assertDontSee('Hapus permanen')
         ->call('confirmDelete');
 
     expect(Patient::find($lama->id))->not->toBeNull();

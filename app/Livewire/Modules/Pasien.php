@@ -373,7 +373,6 @@ class Pasien extends Component
             ->when($this->filter === 'rujukan', fn ($q) => $q->whereNotNull('referred_by'))
             ->when($this->branchFilter !== '', fn ($q) => $q->where('branch_id', (int) $this->branchFilter))
             ->with(['latestVisit.branch', 'branch'])
-            ->when($context->is(Role::Owner), fn ($q) => $q->withHistoryFlag())
             ->orderByDesc('updated_at')
             ->paginate(15);
 
@@ -404,8 +403,8 @@ class Pasien extends Component
             'canRegister' => $context->is(Role::Admin, Role::Owner) && $this->canEditMenu(),
             'canImport' => $context->is(Role::Owner),
             'canDelete' => $context->is(Role::Owner) && $this->canEditMenu(),
-            'detailDeletable' => $detail && $context->is(Role::Owner) && ! $detail->hasHistory(),
-            'deleting' => $this->deletingId ? $this->query()->find($this->deletingId) : null,
+            'deleting' => $deleting = ($this->deletingId ? $this->query()->find($this->deletingId) : null),
+            'deleteBlockers' => $deleting ? $deleting->historyReasons() : [],
         ]);
     }
 }

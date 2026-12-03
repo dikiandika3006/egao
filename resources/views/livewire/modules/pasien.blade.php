@@ -76,8 +76,8 @@
                                                 </svg>
                                             </button>
                                         @endif
-                                        @if ($canDelete && ! $p->has_history)
-                                            <button type="button" wire:click="askDelete({{ $p->id }})" title="Hapus (belum ada riwayat)" aria-label="Hapus {{ $p->name }}"
+                                        @if ($canDelete)
+                                            <button type="button" wire:click="askDelete({{ $p->id }})" title="Hapus pasien" aria-label="Hapus {{ $p->name }}"
                                                 class="grid size-9 place-items-center rounded-lg text-muted transition hover:bg-rose-soft hover:text-rose-ink">
                                                 <svg class="size-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                                     <path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/>
@@ -160,7 +160,7 @@
                         <a href="{{ route('antrean', ['pasien' => $detail->id]) }}" wire:navigate class="btn-primary flex-1">Daftarkan ke antrean</a>
                         <button type="button" wire:click="edit({{ $detail->id }})" class="btn-ghost">Ubah data</button>
                     @endif
-                    @if ($canDelete && $detailDeletable)
+                    @if ($canDelete)
                         <button type="button" wire:click="askDelete({{ $detail->id }})" class="btn-ghost text-rose-ink">Hapus</button>
                     @endif
                 </div>
@@ -323,13 +323,24 @@
     @endif
 
     @if ($deleting && $canDelete)
-        <x-modal title="Hapus data pasien?" close="cancelDelete">
-            <p class="text-sm">Data <b>{{ $deleting->name }}</b> ({{ $deleting->rmCode() }}) akan dihapus permanen.</p>
-            <p class="mt-2 text-sm text-muted">Antrean yang belum diperiksa ikut terhapus. Pasien yang sudah diperiksa atau punya tindakan, tagihan, janji temu, rekam medis, order lab, atau riwayat impor tidak bisa dihapus. Pakai untuk data salah input atau dobel.</p>
-            <div class="mt-5 flex justify-end gap-2">
-                <button type="button" wire:click="cancelDelete" class="btn-ghost">Batal</button>
-                <button type="button" wire:click="confirmDelete" wire:loading.attr="disabled" class="btn-primary bg-rose-ink hover:bg-rose-ink/90">Hapus permanen</button>
-            </div>
+        <x-modal :title="$deleteBlockers ? 'Pasien tidak bisa dihapus' : 'Hapus data pasien?'" close="cancelDelete">
+            @if ($deleteBlockers)
+                <div class="rounded-xl bg-amber-soft p-4 text-sm text-amber-ink">
+                    <p><b>{{ $deleting->name }}</b> ({{ $deleting->rmCode() }}) sudah punya riwayat, jadi tidak bisa dihapus agar rekam medis dan transaksi tetap utuh:</p>
+                    <ul class="mt-2 list-disc space-y-0.5 pl-5">@foreach ($deleteBlockers as $reason)<li>{{ $reason }}</li>@endforeach</ul>
+                </div>
+                <p class="mt-3 text-sm text-muted">Bila ini data dobel, perbaiki datanya lewat "Ubah data".</p>
+                <div class="mt-5 flex justify-end">
+                    <button type="button" wire:click="cancelDelete" class="btn-primary">Mengerti</button>
+                </div>
+            @else
+                <p class="text-sm">Data <b>{{ $deleting->name }}</b> ({{ $deleting->rmCode() }}) akan dihapus permanen.</p>
+                <p class="mt-2 text-sm text-muted">Antrean yang belum diperiksa ikut terhapus. Pakai untuk data salah input atau dobel.</p>
+                <div class="mt-5 flex justify-end gap-2">
+                    <button type="button" wire:click="cancelDelete" class="btn-ghost">Batal</button>
+                    <button type="button" wire:click="confirmDelete" wire:loading.attr="disabled" class="btn-primary bg-rose-ink hover:bg-rose-ink/90">Hapus permanen</button>
+                </div>
+            @endif
         </x-modal>
     @endif
 </div>

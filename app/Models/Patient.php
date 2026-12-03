@@ -86,10 +86,29 @@ class Patient extends Model
             ->implode(' or ');
     }
 
-    /** Tambah kolom has_history (bool) ke query daftar, tanpa N+1. */
-    public function scopeWithHistoryFlag(Builder $query): Builder
+    /**
+     * Alasan pasien tidak bisa dihapus (kosong = boleh dihapus), untuk peringatan di konfirmasi hapus.
+     *
+     * @return list<string>
+     */
+    public function historyReasons(): array
     {
-        return $query->addSelect('patients.*')->selectRaw('('.self::historySql().') as has_history');
+        $db = \Illuminate\Support\Facades\DB::class;
+        $visitIds = $db::table('visits')->where('patient_id', $this->id)->pluck('id');
+        $byVisit = fn (string $t) => $visitIds->isNotEmpty() && $db::table($t)->whereIn('visit_id', $visitIds)->exists();
+        $byPatient = fn (string $t) => $db::table($t)->where('patient_id', $this->id)->exists();
+
+        $examined = $db::table('visits')->where('patient_id', $this->id)->whereNotIn('status', self::QUEUE_ONLY_STATUSES)->count();
+
+        return array_values(array_filter([
+            $examined ? "{$examined} kunjungan sudah diperiksa" : null,
+            ($byPatient('medical_records') || $byPatient('tooth_findings') || $byVisit('diagnoses') || $byVisit('prescriptions')) ? 'sudah ada rekam medis / tindakan' : null,
+            ($byPatient('invoices') || $byVisit('invoices')) ? 'sudah ada tagihan / pembayaran' : null,
+            $byPatient('appointments') ? 'punya janji temu' : null,
+            $byPatient('lab_orders') ? 'punya order lab' : null,
+            $byVisit('satusehat_submissions') ? 'sudah dikirim ke SATUSEHAT' : null,
+            $byPatient('patient_legacy_visits') ? 'punya riwayat kunjungan lama (hasil impor)' : null,
+        ]));
     }
 
     /** Sudah ada riwayat selain antrean yang belum diperiksa (lihat konstanta di atas). */

@@ -143,6 +143,14 @@ class Faq
             'tags' => 'asisten pendamping fee asisten tindakan pemeriksaan dampingi kasir',
         ],
         [
+            'group' => 'Keuangan',
+            'q' => 'Bagaimana melihat jumlah pasien baru, gender, umur, dan tindakan terbanyak?',
+            'a' => 'Buka Laporan › tab "Kunjungan", pilih rentang tanggal dan cabang (atau Semua cabang). Isinya: (1) angka utama — kunjungan, pasien unik, pasien baru, pasien lama, rata-rata per hari, tidak hadir — dibandingkan dengan periode sebelumnya yang sama panjang; (2) grafik 12 bulan kunjungan & pasien baru, proyeksi akhir bulan berjalan, dan perkiraan bulan depan (janji temu yang sudah terjadwal + rata-rata 3 bulan penuh terakhir); (3) jenis kelamin, kelompok umur, pekerjaan, dan perujuk pasien baru; (4) kategori tindakan, tindakan, dan diagnosis ICD-10 terbanyak; (5) kunjungan per dokter, hari & jam tersibuk, kedatangan janji temu & kontrol, lama tunggu; (6) pasien baru yang kembali dan daftar pasien yang 6–18 bulan tidak kembali (untuk diingatkan kontrol). Pasien baru = kunjungan pertamanya di klinik (cabang mana pun) jatuh di periode itu; pasien hasil impor data lama dan pasien yang punya riwayat kunjungan lama dihitung pasien lama. Kunjungan = pasien hadir. "Ekspor Excel" di tab ini mengunduh semua bagian dalam beberapa lembar (telepon tetap disamarkan).',
+            'where' => 'Laporan › Kunjungan',
+            'roles' => 'Owner',
+            'tags' => 'laporan kunjungan rekap pasien baru lama gender jenis kelamin umur usia tindakan diagnosis perkiraan bulan depan proyeksi retensi tidak kembali dokter jam sibuk analisa',
+        ],
+        [
             'group' => 'Gaji & bagi hasil',
             'q' => 'Bagaimana gaji masuk ke pengeluaran dan laporan?',
             'a' => 'Di Gaji & bagi hasil, pilih bulan lalu tekan tombol "Catat ke pengeluaran". Total gaji dan bagi hasil otomatis dicatat sebagai pengeluaran kategori "Gaji dan bagi hasil" per cabang. Bila setting gaji atau biaya modal diubah lalu bulan lama dicatat ulang, nilainya ikut berubah. Pengeluaran otomatis ini tidak bisa diubah dari menu Pengeluaran; bila ada perubahan, tekan "Perbarui di pengeluaran" di menu Gaji.',

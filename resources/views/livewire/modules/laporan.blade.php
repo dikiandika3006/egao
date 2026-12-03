@@ -2,7 +2,7 @@
     <x-page-header :title="$item['title']" :subtitle="$item['subtitle']">
         <div class="flex gap-2">
             <button type="button" wire:click="export" class="btn-soft">Ekspor Excel</button>
-            <a href="{{ $pdfUrl }}" target="_blank" class="btn-ghost">PDF</a>
+            @if ($tab !== 'kunjungan')<a href="{{ $pdfUrl }}" target="_blank" class="btn-ghost">PDF</a>@endif
         </div>
     </x-page-header>
 
@@ -23,6 +23,7 @@
         <p class="ml-auto text-xs text-muted">{{ $context->label() }} · {{ $r['from']->translatedFormat('j M Y') }} – {{ $r['to']->translatedFormat('j M Y') }}</p>
     </div>
 
+    @if ($tab !== 'kunjungan')
     <div class="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <div class="card bg-leaf-100 p-4 lg:p-5">
             <p class="text-[13px] text-muted">Pemasukan</p>
@@ -42,9 +43,10 @@
             @if ($r['receivable'] > 0)<p class="mt-1 text-[12px] text-muted">Piutang saat ini <b class="text-amber-ink">@rupiah($r['receivable'])</b> · lihat Kasir › Piutang</p>@endif
         </div>
     </div>
+    @endif
 
     <div class="mt-6 flex gap-10 border-b border-line text-sm">
-        @foreach (['ringkasan' => 'Ringkasan', 'pembayaran' => 'Pembayaran ('.$r['payments']->count().')', 'pengeluaran' => 'Pengeluaran'] as $k => $label)
+        @foreach (['ringkasan' => 'Ringkasan', 'pembayaran' => 'Pembayaran ('.$r['payments']->count().')', 'pengeluaran' => 'Pengeluaran', 'kunjungan' => 'Kunjungan'] as $k => $label)
             <button type="button" wire:click="setTab('{{ $k }}')" @class([
                 '-mb-px border-b-2 pb-3 transition',
                 'border-leaf-500 font-semibold text-brand-600' => $tab === $k,
@@ -178,6 +180,9 @@
                 @endif
             </table>
         </section>
+
+    @elseif ($tab === 'kunjungan')
+        @include('livewire.modules.partials.laporan-kunjungan')
 
     @else
         {{-- Laporan pengeluaran per kategori: listrik & air, lab gigi, bahan, gaji, dll --}}

@@ -139,6 +139,12 @@ class About
 
     public const CHANGELOG = [
         [
+            'date' => '3 Desember 2026',
+            'changes' => [
+                'Laporan: tab baru "Kunjungan" untuk analisis Owner — pasien baru vs lama (dibanding periode sebelumnya), tren 12 bulan dengan proyeksi akhir bulan dan perkiraan bulan depan, jenis kelamin, kelompok umur, pekerjaan, perujuk, tindakan & diagnosis terbanyak, kunjungan per dokter, hari & jam tersibuk, kedatangan janji temu & kontrol, lama tunggu, serta pasien yang lama tidak kembali. Bisa diekspor ke Excel (beberapa lembar).',
+            ],
+        ],
+        [
             'date' => '2 Desember 2026',
             'changes' => [
                 'Kasir: kwitansi kini punya tombol berikon "Cetak", "PDF" (unduh), dan "Kirim WA". "Kirim WA" membuka chat WhatsApp ke nomor pasien yang tercatat berisi pesan + link unduh kwitansi (berlaku 7 hari, tanpa login, tidak berlaku untuk kwitansi batal).',

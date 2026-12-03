@@ -336,9 +336,13 @@ class Pasien extends Component
                 return $p->name;
             }
 
+            // Antrean yang belum diperiksa (Menunggu/Dipanggil/Tidak hadir) ikut terhapus.
+            $visits = Visit::where('patient_id', $p->id)->lockForUpdate()->get(['id', 'visit_date', 'branch_id', 'status']);
             AuditLog::record('pasien.hapus', null, [
                 'patient_id' => $p->id, 'nama' => $p->name, 'no_rm' => $p->rmCode(), 'branch_id' => $p->branch_id,
+                'antrean_dihapus' => $visits->map(fn ($v) => ['id' => $v->id, 'tanggal' => $v->visit_date?->toDateString(), 'branch_id' => $v->branch_id, 'status' => $v->status?->value])->all(),
             ]);
+            Visit::whereKey($visits->pluck('id'))->delete();
             $p->delete();
 
             return $p->name;

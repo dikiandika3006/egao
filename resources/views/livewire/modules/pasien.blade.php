@@ -325,7 +325,7 @@
     @if ($deleting && $canDelete)
         <x-modal title="Hapus data pasien?" close="cancelDelete">
             <p class="text-sm">Data <b>{{ $deleting->name }}</b> ({{ $deleting->rmCode() }}) akan dihapus permanen.</p>
-            <p class="mt-2 text-sm text-muted">Hanya bisa untuk pasien yang belum pernah punya kunjungan, tagihan, janji temu, rekam medis, order lab, atau riwayat impor. Pakai untuk data salah input atau dobel.</p>
+            <p class="mt-2 text-sm text-muted">Antrean yang belum diperiksa ikut terhapus. Pasien yang sudah diperiksa atau punya tindakan, tagihan, janji temu, rekam medis, order lab, atau riwayat impor tidak bisa dihapus. Pakai untuk data salah input atau dobel.</p>
             <div class="mt-5 flex justify-end gap-2">
                 <button type="button" wire:click="cancelDelete" class="btn-ghost">Batal</button>
                 <button type="button" wire:click="confirmDelete" wire:loading.attr="disabled" class="btn-primary bg-rose-ink hover:bg-rose-ink/90">Hapus permanen</button>

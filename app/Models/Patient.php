@@ -59,30 +59,43 @@ class Patient extends Model
         return $this->hasMany(PatientLegacyVisit::class);
     }
 
-    /** Tabel yang menandakan pasien sudah punya riwayat/transaksi; pasien seperti itu tidak boleh dihapus. */
+    /** Tabel (kolom patient_id) yang menandakan pasien sudah punya riwayat/transaksi; pasien seperti itu tidak boleh dihapus. */
     public const HISTORY_TABLES = [
-        'visits', 'invoices', 'appointments', 'medical_records', 'tooth_findings', 'lab_orders', 'patient_legacy_visits',
+        'invoices', 'appointments', 'medical_records', 'tooth_findings', 'lab_orders', 'patient_legacy_visits',
     ];
+
+    /** Tabel (kolom visit_id) yang menandakan kunjungan sudah sampai pemeriksaan/tindakan/tagihan. */
+    public const VISIT_HISTORY_TABLES = [
+        'invoices', 'medical_records', 'diagnoses', 'tooth_findings', 'prescriptions', 'satusehat_submissions',
+    ];
+
+    /** Status kunjungan yang masih sekadar antrean (belum diperiksa); boleh ikut terhapus bersama pasien. */
+    public const QUEUE_ONLY_STATUSES = ['menunggu', 'dipanggil', 'batal'];
+
+    /** SQL "pasien punya riwayat" untuk alias tabel patients.id. */
+    private static function historySql(): string
+    {
+        $statuses = "'".implode("','", self::QUEUE_ONLY_STATUSES)."'";
+        $visitDeps = collect(self::VISIT_HISTORY_TABLES)
+            ->map(fn ($t) => "exists (select 1 from {$t} where {$t}.visit_id = visits.id)")
+            ->implode(' or ');
+
+        return collect(self::HISTORY_TABLES)
+            ->map(fn ($t) => "exists (select 1 from {$t} where {$t}.patient_id = patients.id)")
+            ->push("exists (select 1 from visits where visits.patient_id = patients.id and (visits.status not in ({$statuses}) or {$visitDeps}))")
+            ->implode(' or ');
+    }
 
     /** Tambah kolom has_history (bool) ke query daftar, tanpa N+1. */
     public function scopeWithHistoryFlag(Builder $query): Builder
     {
-        $sql = collect(self::HISTORY_TABLES)
-            ->map(fn ($t) => "exists (select 1 from {$t} where {$t}.patient_id = patients.id)")
-            ->implode(' or ');
-
-        return $query->addSelect('patients.*')->selectRaw("({$sql}) as has_history");
+        return $query->addSelect('patients.*')->selectRaw('('.self::historySql().') as has_history');
     }
 
+    /** Sudah ada riwayat selain antrean yang belum diperiksa (lihat konstanta di atas). */
     public function hasHistory(): bool
     {
-        foreach (self::HISTORY_TABLES as $table) {
-            if (\Illuminate\Support\Facades\DB::table($table)->where('patient_id', $this->id)->exists()) {
-                return true;
-            }
-        }
-
-        return false;
+        return (bool) static::query()->whereKey($this->id)->whereRaw('('.self::historySql().')')->exists();
     }
 
     public function latestVisit(): HasOne

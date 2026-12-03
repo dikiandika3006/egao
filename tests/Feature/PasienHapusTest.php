@@ -3,8 +3,10 @@
 use App\Livewire\Modules\Pasien;
 use App\Models\AuditLog;
 use App\Models\Branch;
+use App\Models\Doctor;
 use App\Models\Patient;
 use App\Models\User;
+use App\Models\Visit;
 use App\Support\Access;
 use App\Support\BranchContext;
 use Illuminate\Support\Facades\DB;
@@ -44,9 +46,43 @@ it('Owner menghapus pasien yang belum punya riwayat, tercatat di audit', functio
         ->and(AuditLog::where('action', 'pasien.hapus')->latest('id')->first()->changes['no_rm'] ?? null)->toBe('ZZ-901');
 });
 
-it('pasien yang sudah punya kunjungan tidak bisa dihapus dan tombolnya tidak tampil', function () {
+function antreanPasien(Patient $p, string $status): Visit
+{
+    return Visit::create(['patient_id' => $p->id, 'doctor_id' => Doctor::orderBy('id')->value('id'), 'branch_id' => $p->branch_id,
+        'visit_date' => today()->toDateString(), 'queue_number' => 900 + Visit::count(), 'purpose' => 'Periksa', 'status' => $status]);
+}
+
+it('pasien yang baru di antrean (belum diperiksa) bisa dihapus, antreannya ikut terhapus', function () {
     hapusPasienLogin('owner', 'owner', 'all');
-    $lama = Patient::whereHas('visits')->firstOrFail();
+    $a = antreanPasien($this->kosong, 'menunggu');
+    $b = antreanPasien($this->kosong, 'batal');
+
+    expect($this->kosong->hasHistory())->toBeFalse();
+
+    Livewire::test(Pasien::class)
+        ->set('search', 'Salah Input')
+        ->assertSeeHtml('askDelete('.$this->kosong->id.')')
+        ->call('askDelete', $this->kosong->id)->call('confirmDelete');
+
+    expect(Patient::find($this->kosong->id))->toBeNull()
+        ->and(Visit::whereKey([$a->id, $b->id])->count())->toBe(0)
+        ->and(AuditLog::where('action', 'pasien.hapus')->latest('id')->first()->changes['antrean_dihapus'])->toHaveCount(2);
+});
+
+it('pasien yang antreannya sudah diperiksa tidak bisa dihapus', function () {
+    hapusPasienLogin('owner', 'owner', 'all');
+    antreanPasien($this->kosong, 'diperiksa');
+
+    expect($this->kosong->hasHistory())->toBeTrue();
+
+    Livewire::test(Pasien::class)->call('askDelete', $this->kosong->id)->call('confirmDelete');
+
+    expect(Patient::find($this->kosong->id))->not->toBeNull();
+});
+
+it('pasien yang sudah punya rekam medis tidak bisa dihapus dan tombolnya tidak tampil', function () {
+    hapusPasienLogin('owner', 'owner', 'all');
+    $lama = Patient::whereIn('id', DB::table('medical_records')->select('patient_id'))->firstOrFail();
 
     Livewire::test(Pasien::class)
         ->set('search', $lama->medical_record_number)

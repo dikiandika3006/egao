@@ -41,7 +41,7 @@ class About
                 'No. RM = huruf awal nama + nomor urut per huruf (mis. B-043), dibuat otomatis atau diisi manual; tidak boleh dobel. NIK tidak boleh dobel; bila sudah terdaftar, cari pasien tersebut.',
                 'Tanggal lahir, tempat lahir, dan telepon pasien boleh kosong (data lama); umur tampil "umur –".',
                 'Telepon dan NIK selalu disamarkan. Membuka data lengkap tercatat di jejak audit.',
-                'Data pasien hanya boleh dihapus (khusus Owner) bila belum pernah punya kunjungan, tagihan/penjualan, janji temu, rekam medis, order lab, atau riwayat impor. Pasien yang sudah punya riwayat tidak bisa dihapus. Penghapusan tercatat di jejak audit.',
+                'Data pasien hanya boleh dihapus (khusus Owner) bila belum pernah diperiksa dan tidak punya tindakan, tagihan/penjualan, janji temu, rekam medis, order lab, atau riwayat impor. Antrean yang belum diperiksa (Menunggu/Dipanggil/Tidak hadir) ikut terhapus. Pasien yang sudah punya riwayat tidak bisa dihapus. Penghapusan tercatat di jejak audit.',
                 'Pengguna hanya melihat data cabang yang menjadi aksesnya. Pilihan "Semua cabang" hanya untuk Owner.',
                 'Peran: Owner / Administrator (semua menu), Admin / Asisten (menu operasional, absensi diri sendiri; stok hanya melihat posisi & kartu stok tanpa harga), Dokter (menu klinis, absensi diri sendiri). Menu yang boleh dibuka, diubah, dan angka keuangannya diatur Owner per peran di Pengaturan › Hak akses peran; Owner selalu akses penuh.',
             ],
@@ -142,6 +142,7 @@ class About
         [
             'date' => '3 Desember 2026',
             'changes' => [
+                'Hapus pasien: pasien yang baru masuk antrean dan belum diperiksa juga bisa dihapus (antreannya ikut terhapus).',
                 'Data pasien: Owner bisa menghapus pasien salah input/dobel lewat ikon tempat sampah, hanya bila pasien belum punya riwayat kunjungan, transaksi, janji temu, rekam medis, order lab, atau riwayat impor.',
                 'Posisi stok: tombol "Impor opname" — unggah file hasil Ekspor Excel Posisi stok yang angka stoknya sudah diganti hasil hitung fisik; tampil pratinjau selisih per barang & cabang, lalu diterapkan sebagai penyesuaian opname (tercatat di Kartu stok).',
                 'Menu baru "Laporan kunjungan" (grup Manajemen, Owner; bisa dibuka untuk peran lain lewat Hak akses peran) untuk analisis — pasien baru vs lama (dibanding periode sebelumnya), tren 12 bulan dengan proyeksi akhir bulan dan perkiraan bulan depan, jenis kelamin, kelompok umur, pekerjaan, perujuk, tindakan & diagnosis terbanyak, kunjungan per dokter, hari & jam tersibuk, kedatangan janji temu & kontrol, lama tunggu, serta pasien yang lama tidak kembali. Bisa diekspor ke Excel (beberapa lembar).',

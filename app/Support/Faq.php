@@ -213,7 +213,7 @@ class Faq
         [
             'group' => 'Pasien, antrean & janji',
             'q' => 'Bagaimana menghapus data pasien yang salah input atau dobel?',
-            'a' => 'Di Data pasien, Owner melihat ikon tempat sampah di kolom paling kanan (atau tombol "Hapus" di detail pasien) hanya pada pasien yang belum pernah punya riwayat: kunjungan, tagihan/penjualan, janji temu, rekam medis, order lab, maupun riwayat kunjungan hasil impor. Tekan, lalu "Hapus permanen". Pasien yang sudah punya riwayat tidak bisa dihapus agar rekam medis dan transaksi tetap utuh; untuk data dobel seperti itu, perbaiki salah satunya lewat "Ubah data". Setiap penghapusan tercatat di jejak audit.',
+            'a' => 'Di Data pasien, Owner melihat ikon tempat sampah di kolom paling kanan (atau tombol "Hapus" di detail pasien) hanya pada pasien yang belum punya riwayat: pemeriksaan/tindakan, tagihan/penjualan, janji temu, rekam medis, order lab, maupun riwayat kunjungan hasil impor. Pasien yang baru masuk antrean (Menunggu, Dipanggil, atau Tidak hadir) dan belum diperiksa tetap bisa dihapus; antreannya ikut terhapus. Tekan, lalu "Hapus permanen". Pasien yang sudah punya riwayat tidak bisa dihapus agar rekam medis dan transaksi tetap utuh; untuk data dobel seperti itu, perbaiki salah satunya lewat "Ubah data". Setiap penghapusan tercatat di jejak audit.',
             'where' => 'Master data › Data pasien',
             'roles' => 'Owner',
             'tags' => 'hapus pasien delete dobel ganda salah input',

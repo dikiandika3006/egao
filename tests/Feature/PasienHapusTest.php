@@ -1,6 +1,7 @@
 <?php
 
 use App\Livewire\Modules\Pasien;
+use App\Models\Appointment;
 use App\Models\AuditLog;
 use App\Models\Branch;
 use App\Models\Doctor;
@@ -67,6 +68,24 @@ it('pasien yang baru di antrean (belum diperiksa) bisa dihapus, antreannya ikut 
     expect(Patient::find($this->kosong->id))->toBeNull()
         ->and(Visit::whereKey([$a->id, $b->id])->count())->toBe(0)
         ->and(AuditLog::where('action', 'pasien.hapus')->latest('id')->first()->changes['antrean_dihapus'])->toHaveCount(2);
+});
+
+it('pasien yang hanya punya janji temu bisa dihapus setelah konfirmasi, janjinya ikut terhapus', function () {
+    hapusPasienLogin('owner', 'owner', 'all');
+    $janji = Appointment::create(['clinic_id' => $this->kosong->clinic_id, 'patient_id' => $this->kosong->id, 'branch_id' => $this->batu->id,
+        'date' => today()->addDays(3)->toDateString(), 'time' => '09:30', 'purpose' => 'Kontrol']);
+
+    expect($this->kosong->hasHistory())->toBeFalse()
+        ->and($this->kosong->historyReasons())->toBe([]);
+
+    Livewire::test(Pasien::class)
+        ->call('askDelete', $this->kosong->id)
+        ->assertSee('1 janji temu')
+        ->assertSee('Hapus permanen')
+        ->call('confirmDelete');
+
+    expect(Patient::find($this->kosong->id))->toBeNull()
+        ->and(Appointment::find($janji->id))->toBeNull();
 });
 
 it('pasien yang antreannya sudah diperiksa tidak bisa dihapus', function () {

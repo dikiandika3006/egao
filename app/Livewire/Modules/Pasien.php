@@ -4,10 +4,13 @@ namespace App\Livewire\Modules;
 
 use App\Enums\Role;
 use App\Livewire\Concerns\ModulePage;
+use App\Models\Appointment;
+use App\Models\AppointmentCalendarEvent;
 use App\Models\AuditLog;
 use App\Models\Branch;
 use App\Models\Patient;
 use App\Models\Visit;
+use App\Services\GoogleCalendar\GoogleCalendarSync;
 use App\Services\PatientImportService;
 use App\Support\BranchContext;
 use App\Support\PatientBranch;
@@ -328,7 +331,8 @@ class Pasien extends Component
         }
 
         $blocked = false;
-        $name = DB::transaction(function () use (&$blocked) {
+        $calendarEvents = collect();
+        $name = DB::transaction(function () use (&$blocked, &$calendarEvents) {
             $p = $this->query()->lockForUpdate()->findOrFail($this->deletingId);
             if ($p->hasHistory()) {
                 $blocked = true;
@@ -336,12 +340,18 @@ class Pasien extends Component
                 return $p->name;
             }
 
-            // Antrean yang belum diperiksa (Menunggu/Dipanggil/Tidak hadir) ikut terhapus.
+            // Janji temu & antrean yang belum diperiksa (Menunggu/Dipanggil/Tidak hadir) ikut terhapus.
+            $appointments = Appointment::where('patient_id', $p->id)->lockForUpdate()->get(['id', 'date', 'branch_id', 'status']);
+            $calendarEvents = AppointmentCalendarEvent::whereIn('appointment_id', $appointments->pluck('id'))
+                ->get(['calendar_id', 'google_event_id'])->map(fn ($e) => $e->only('calendar_id', 'google_event_id'));
             $visits = Visit::where('patient_id', $p->id)->lockForUpdate()->get(['id', 'visit_date', 'branch_id', 'status']);
             AuditLog::record('pasien.hapus', null, [
                 'patient_id' => $p->id, 'nama' => $p->name, 'no_rm' => $p->rmCode(), 'branch_id' => $p->branch_id,
                 'antrean_dihapus' => $visits->map(fn ($v) => ['id' => $v->id, 'tanggal' => $v->visit_date?->toDateString(), 'branch_id' => $v->branch_id, 'status' => $v->status?->value])->all(),
+                'janji_dihapus' => $appointments->map(fn ($a) => ['id' => $a->id, 'tanggal' => $a->date?->toDateString(), 'branch_id' => $a->branch_id, 'status' => $a->status])->all(),
             ]);
+            // Riwayat jadwal ulang & penanda acara kalender ikut terhapus (cascade).
+            Appointment::whereKey($appointments->pluck('id'))->delete();
             Visit::whereKey($visits->pluck('id'))->delete();
             $p->delete();
 
@@ -349,6 +359,10 @@ class Pasien extends Component
         });
 
         $this->deletingId = null;
+        // Acara Google Calendar dihapus setelah data tersimpan (panggilan jaringan di luar transaksi).
+        if ($calendarEvents->isNotEmpty()) {
+            app(GoogleCalendarSync::class)->deleteEvents($calendarEvents);
+        }
         if ($blocked) {
             $this->toast("{$name} sudah punya riwayat kunjungan/transaksi, tidak bisa dihapus.");
 
@@ -405,6 +419,10 @@ class Pasien extends Component
             'canDelete' => $context->is(Role::Owner) && $this->canEditMenu(),
             'deleting' => $deleting = ($this->deletingId ? $this->query()->find($this->deletingId) : null),
             'deleteBlockers' => $deleting ? $deleting->historyReasons() : [],
+            'deleteCascade' => $deleting ? [
+                'janji' => Appointment::where('patient_id', $deleting->id)->count(),
+                'antrean' => Visit::where('patient_id', $deleting->id)->count(),
+            ] : [],
         ]);
     }
 }

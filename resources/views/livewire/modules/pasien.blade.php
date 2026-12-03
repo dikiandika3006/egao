@@ -335,7 +335,16 @@
                 </div>
             @else
                 <p class="text-sm">Data <b>{{ $deleting->name }}</b> ({{ $deleting->rmCode() }}) akan dihapus permanen.</p>
-                <p class="mt-2 text-sm text-muted">Antrean yang belum diperiksa ikut terhapus. Pakai untuk data salah input atau dobel.</p>
+                @if ($deleteCascade['janji'] || $deleteCascade['antrean'])
+                    <div class="mt-3 rounded-xl bg-amber-soft p-3 text-sm text-amber-ink">
+                        Ikut terhapus:
+                        <ul class="mt-1 list-disc pl-5">
+                            @if ($deleteCascade['janji'])<li>{{ $deleteCascade['janji'] }} janji temu (beserta acaranya di Google Calendar)</li>@endif
+                            @if ($deleteCascade['antrean'])<li>{{ $deleteCascade['antrean'] }} antrean yang belum diperiksa</li>@endif
+                        </ul>
+                    </div>
+                @endif
+                <p class="mt-2 text-sm text-muted">Yakin? Data yang dihapus tidak bisa dikembalikan. Pakai untuk data salah input atau dobel.</p>
                 <div class="mt-5 flex justify-end gap-2">
                     <button type="button" wire:click="cancelDelete" class="btn-ghost">Batal</button>
                     <button type="button" wire:click="confirmDelete" wire:loading.attr="disabled" class="btn-primary bg-rose-ink hover:bg-rose-ink/90">Hapus permanen</button>

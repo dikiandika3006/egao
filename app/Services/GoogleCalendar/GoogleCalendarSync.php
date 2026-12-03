@@ -261,6 +261,25 @@ class GoogleCalendarSync
         ];
     }
 
+    /**
+     * Hapus acara Google Calendar milik janji yang datanya sudah dihapus (mis. pasien dihapus). Gagal diabaikan.
+     *
+     * @param  iterable<array{calendar_id:string, google_event_id:string}>  $events
+     */
+    public function deleteEvents(iterable $events): void
+    {
+        if (! $this->enabled()) {
+            return;
+        }
+        foreach ($events as $e) {
+            try {
+                $this->client->delete($e['calendar_id'], $e['google_event_id']);
+            } catch (GoogleCalendarException) {
+                // Acara yatim di kalender tidak memengaruhi data aplikasi.
+            }
+        }
+    }
+
     /** Sinkron satu janji. true = semua kalender berhasil. */
     public function syncAppointment(Appointment $appointment): bool
     {

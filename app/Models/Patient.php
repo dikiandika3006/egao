@@ -61,7 +61,7 @@ class Patient extends Model
 
     /** Tabel (kolom patient_id) yang menandakan pasien sudah punya riwayat/transaksi; pasien seperti itu tidak boleh dihapus. */
     public const HISTORY_TABLES = [
-        'invoices', 'appointments', 'medical_records', 'tooth_findings', 'lab_orders', 'patient_legacy_visits',
+        'invoices', 'medical_records', 'tooth_findings', 'lab_orders', 'patient_legacy_visits',
     ];
 
     /** Tabel (kolom visit_id) yang menandakan kunjungan sudah sampai pemeriksaan/tindakan/tagihan. */
@@ -104,7 +104,6 @@ class Patient extends Model
             $examined ? "{$examined} kunjungan sudah diperiksa" : null,
             ($byPatient('medical_records') || $byPatient('tooth_findings') || $byVisit('diagnoses') || $byVisit('prescriptions')) ? 'sudah ada rekam medis / tindakan' : null,
             ($byPatient('invoices') || $byVisit('invoices')) ? 'sudah ada tagihan / pembayaran' : null,
-            $byPatient('appointments') ? 'punya janji temu' : null,
             $byPatient('lab_orders') ? 'punya order lab' : null,
             $byVisit('satusehat_submissions') ? 'sudah dikirim ke SATUSEHAT' : null,
             $byPatient('patient_legacy_visits') ? 'punya riwayat kunjungan lama (hasil impor)' : null,

@@ -153,9 +153,9 @@ class Faq
         [
             'group' => 'Gaji & bagi hasil',
             'q' => 'Bagaimana mencetak slip gaji?',
-            'a' => 'Owner: buka Gaji & bagi hasil, pilih bulan, lalu tekan link "PDF" di baris dokter (tab Dokter) atau karyawan (tab Karyawan). Dokter dan karyawan yang punya akun login (mis. admin) bisa membuka slip miliknya sendiri lewat tombol profil di kanan atas › "Slip gaji saya" (bulan ini dan bulan lalu); slip orang lain tidak bisa dibuka.',
-            'where' => 'Gaji & bagi hasil · Profil (kanan atas)',
-            'roles' => 'Owner, Dokter, Admin',
+            'a' => 'Owner: buka Gaji & bagi hasil, pilih bulan, lalu tekan link "PDF" di baris dokter (tab Dokter) atau karyawan (tab Karyawan). Cetak atau simpan PDF-nya, lalu kirimkan ke dokter/karyawan (dicetak atau lewat WA). Slip gaji hanya bisa dibuka Owner; dokter dan karyawan tidak melihat slip di aplikasi, jadi minta slip ke Owner.',
+            'where' => 'Gaji & bagi hasil',
+            'roles' => 'Owner',
             'tags' => 'slip gaji pdf cetak print',
         ],
 

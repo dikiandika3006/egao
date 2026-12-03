@@ -143,6 +143,7 @@ class About
             'changes' => [
                 'Kasir: kwitansi kini punya tombol berikon "Cetak", "PDF" (unduh), dan "Kirim WA". "Kirim WA" membuka chat WhatsApp ke nomor pasien yang tercatat berisi pesan + link unduh kwitansi (berlaku 7 hari, tanpa login, tidak berlaku untuk kwitansi batal).',
                 'Kasir: tombol "Hapus transaksi" (khusus Owner) di rincian tagihan untuk menghapus SATU transaksi yang salah (tagihan, pembayaran, kwitansi, kunjungan & rekam medisnya). Stok obat/bahan dikembalikan, backup dibuat otomatis lebih dulu, dan tercatat di jejak audit. Versi terminal: "php artisan egao:hapus-transaksi" (tanpa --hapus hanya menampilkan ringkasan).',
+                'Slip gaji khusus Owner: menu "Slip gaji saya" di profil dihapus dan dokter/karyawan tidak bisa membuka slip di aplikasi. Owner mencetak slip dari Gaji & bagi hasil lalu mengirimkannya.',
             ],
         ],
         [

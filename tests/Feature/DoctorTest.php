@@ -164,7 +164,11 @@ it('owner yang juga dokter tercatat di gaji dan bisa membuka slipnya sendiri', f
     expect($tiara)->not->toBeNull()
         ->and(App\Support\Payroll::forMonth($owner->clinic_id, now())->contains(fn ($r) => $r['doctor']->id === $tiara->id))->toBeTrue();
 
+    // Slip khusus peran Owner (2 Des 2026): sebagai Dokter ditolak, sebagai Owner bisa.
     actingForDoctors('owner', 'dokter', Branch::where('code', 'BTU')->value('id'))
+        ->get(route('gaji.slip', ['type' => 'doctor', 'id' => $tiara->id]))
+        ->assertForbidden();
+    actingForDoctors('owner', 'owner', Branch::where('code', 'BTU')->value('id'))
         ->get(route('gaji.slip', ['type' => 'doctor', 'id' => $tiara->id]))
         ->assertOk();
 });

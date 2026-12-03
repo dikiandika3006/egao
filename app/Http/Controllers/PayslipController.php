@@ -14,7 +14,8 @@ use Carbon\Carbon;
 use Illuminate\Http\Request;
 
 /**
- * Slip gaji PDF (FR-GJI-03, FR-GJI-05). Owner: semua slip. Dokter/karyawan: slip miliknya sendiri.
+ * Slip gaji PDF (FR-GJI-03, FR-GJI-05). Khusus Owner (2 Des 2026): Owner mencetak lalu mengirim slip ke dokter/karyawan;
+ * dokter/karyawan tidak membuka slip sendiri di aplikasi.
  */
 class PayslipController extends Controller
 {
@@ -30,8 +31,7 @@ class PayslipController extends Controller
             default => abort(404),
         };
 
-        $isOwner = $context->is(Role::Owner);
-        abort_unless($isOwner || ($payee->user_id && $payee->user_id === $user->id), 403, 'Slip ini hanya dapat dibuka pemiliknya atau Owner.');
+        abort_unless($context->is(Role::Owner), 403, 'Slip gaji hanya dapat dibuka Owner. Minta slip Anda ke Owner.');
 
         $row = $type === 'doctor'
             ? Payroll::forMonth($clinicId, $month)->first(fn ($r) => $r['doctor']->id === $payee->id)

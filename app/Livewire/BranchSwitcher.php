@@ -3,8 +3,6 @@
 namespace App\Livewire;
 
 use App\Enums\Role;
-use App\Models\Doctor;
-use App\Models\Employee;
 use App\Support\BranchContext;
 use Livewire\Component;
 
@@ -36,30 +34,11 @@ class BranchSwitcher extends Component
 
     public function render(BranchContext $context)
     {
-        $user = auth()->user();
-
-        // Slip gaji milik sendiri: akun yang terhubung ke data dokter atau karyawan.
-        // Hanya bulan sejak orang itu mulai tercatat (tanggal bergabung / dibuat di aplikasi), tidak menampilkan bulan sebelumnya.
-        $payslip = null;
-        $person = Doctor::where('user_id', $user->id)->first(['id', 'joined_at', 'created_at']);
-        $type = 'doctor';
-        if (! $person) {
-            $person = Employee::where('user_id', $user->id)->first(['id', 'joined_at', 'created_at']);
-            $type = 'employee';
-        }
-        if ($person) {
-            $start = collect([$person->joined_at, $person->created_at])->filter()
-                ->map(fn ($d) => \Illuminate\Support\Carbon::parse($d)->startOfMonth())->max();
-            $months = collect([now()->subMonthNoOverflow(), now()])
-                ->filter(fn ($m) => ! $start || $m->copy()->startOfMonth()->gte($start))->values();
-            $payslip = ['type' => $type, 'id' => $person->id, 'months' => $months];
-        }
-
+        // Slip gaji tidak lagi tampil di menu profil (2 Des 2026): Owner mencetak & mengirim dari menu Gaji.
         return view('livewire.branch-switcher', [
             'context' => $context,
             'branches' => $context->options(),
-            'roles' => $user->roleList(),
-            'payslip' => $payslip,
+            'roles' => auth()->user()->roleList(),
         ]);
     }
 }

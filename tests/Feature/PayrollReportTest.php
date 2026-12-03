@@ -103,20 +103,18 @@ it('owner mencetak slip gaji dokter dan karyawan (FR-GJI-03)', function () {
         ->assertOk()->assertHeader('content-type', 'application/pdf');
 });
 
-it('dokter hanya bisa membuka slip miliknya sendiri', function () {
+it('dokter tidak bisa membuka slip gaji, termasuk miliknya sendiri (khusus Owner)', function () {
     $user = payrollLogin('nadia', 'dokter', $this->batu->id);
     $own = Doctor::where('user_id', $user->id)->first();
-    $other = Doctor::where('user_id', '!=', $user->id)->first();
 
-    $this->get(route('gaji.slip', ['type' => 'doctor', 'id' => $own->id]))->assertOk();
-    $this->get(route('gaji.slip', ['type' => 'doctor', 'id' => $other->id]))->assertForbidden();
+    $this->get(route('gaji.slip', ['type' => 'doctor', 'id' => $own->id]))->assertForbidden();
 });
 
-it('admin melihat slip miliknya, bukan slip dokter', function () {
+it('admin tidak bisa membuka slip gaji, termasuk miliknya sendiri (khusus Owner)', function () {
     $user = payrollLogin('admin', 'admin', $this->batu->id);
     $own = Employee::where('user_id', $user->id)->first();
 
-    $this->get(route('gaji.slip', ['type' => 'employee', 'id' => $own->id]))->assertOk();
+    $this->get(route('gaji.slip', ['type' => 'employee', 'id' => $own->id]))->assertForbidden();
     $this->get(route('gaji.slip', ['type' => 'doctor', 'id' => Doctor::first()->id]))->assertForbidden();
 });
 

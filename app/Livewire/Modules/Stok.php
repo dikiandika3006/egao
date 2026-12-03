@@ -16,10 +16,13 @@ use App\Support\Navigation;
 use App\Support\Report;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Url;
 use Livewire\Component;
+use Livewire\WithFileUploads;
 use Maatwebsite\Excel\Facades\Excel;
+use PhpOffice\PhpSpreadsheet\IOFactory;
 
 /**
  * Stok obat, bahan & alat (permintaan klien poin 5 & 8).
@@ -28,7 +31,7 @@ use Maatwebsite\Excel\Facades\Excel;
  */
 class Stok extends Component
 {
-    use ModulePage, PicksBranch;
+    use ModulePage, PicksBranch, WithFileUploads;
 
     public const MENU = 'stok';
 
@@ -118,6 +121,16 @@ class Stok extends Component
 
     // Form pemakaian / opname
     public array $usage = ['item_id' => '', 'mode' => 'pakai', 'quantity' => '', 'note' => ''];
+
+    // Impor opname dari Excel (format = hasil ekspor Posisi stok)
+    public bool $showOpnameImport = false;
+
+    public $opnameFile = null;
+
+    /** @var array{changes:list<array>, issues:list<string>, unchanged:int}|null */
+    public ?array $opnamePreview = null;
+
+    public string $opnameNote = '';
 
     public function mount(): void
     {
@@ -458,6 +471,186 @@ class Stok extends Component
             sprintf('posisi-stok-%s-%s.xlsx', str($context->label())->slug(), today()->format('Ymd')));
     }
 
+    // ── Impor opname dari Excel (tab Posisi stok) ───────────────────
+
+    public function openOpnameImport(): void
+    {
+        $this->resetValidation();
+        $this->reset('opnameFile', 'opnamePreview', 'opnameNote');
+        $this->showOpnameImport = true;
+    }
+
+    public function closeOpnameImport(): void
+    {
+        $this->reset('opnameFile', 'opnamePreview', 'opnameNote', 'showOpnameImport');
+    }
+
+    /** Baca file hasil ekspor Posisi stok yang angkanya sudah diganti stok fisik, lalu tampilkan pratinjau selisih. */
+    public function previewOpname(BranchContext $context, StockService $stock): void
+    {
+        $this->validate(['opnameFile' => ['required', 'file', 'max:5120']], attributes: ['opnameFile' => 'file Excel']);
+
+        // Ekstensi dicek manual: xlsx sering terbaca sebagai application/zip oleh aturan mimes.
+        $ext = strtolower($this->opnameFile->getClientOriginalExtension());
+        if (! in_array($ext, ['xlsx', 'xls'], true)) {
+            $this->addError('opnameFile', 'File harus Excel (.xlsx atau .xls).');
+
+            return;
+        }
+
+        // File unggahan bernama acak tanpa ekstensi; salin ke path berekstensi agar pembaca Excel mengenalinya.
+        $local = tempnam(sys_get_temp_dir(), 'opname').'.'.$ext;
+        copy($this->opnameFile->getRealPath(), $local);
+        try {
+            $rows = IOFactory::load($local)->getActiveSheet()->toArray(null, false, false, false);
+        } catch (\Throwable) {
+            $this->addError('opnameFile', 'File Excel tidak bisa dibaca.');
+
+            return;
+        } finally {
+            @unlink($local);
+        }
+
+        $result = $this->parseOpname($rows, $context, $stock);
+        if (is_string($result)) {
+            $this->addError('opnameFile', $result);
+
+            return;
+        }
+
+        $this->opnamePreview = $result;
+    }
+
+    /**
+     * Cocokkan baris lewat Kode dan kolom "Stok <cabang>" ke cabang yang boleh diakses. Sel kosong = tidak diubah.
+     *
+     * @param  list<list<mixed>>  $rows
+     * @return array{changes:list<array>, issues:list<string>, unchanged:int}|string  string = galat format file
+     */
+    private function parseOpname(array $rows, BranchContext $context, StockService $stock): array|string
+    {
+        $headIndex = null;
+        foreach (array_slice($rows, 0, 10, true) as $i => $r) {
+            if (in_array('kode', array_map(fn ($c) => strtolower(trim((string) $c)), $r), true)) {
+                $headIndex = $i;
+                break;
+            }
+        }
+        if ($headIndex === null) {
+            return 'Kolom "Kode" tidak ditemukan. Pakai file hasil Ekspor Excel di Posisi stok.';
+        }
+
+        $branches = $context->id() ? $context->options()->where('id', $context->id()) : $context->options();
+        $codeCol = null;
+        $branchCols = [];
+        foreach ($rows[$headIndex] as $col => $h) {
+            $h = trim((string) $h);
+            if (strcasecmp($h, 'Kode') === 0) {
+                $codeCol = $col;
+            } elseif (str_starts_with(strtolower($h), 'stok ')) {
+                $b = $branches->first(fn ($b) => strcasecmp($b->shortName(), trim(substr($h, 5))) === 0);
+                if ($b) {
+                    $branchCols[$col] = $b;
+                }
+            }
+        }
+        if (! $branchCols) {
+            return 'Tidak ada kolom "Stok <cabang>" untuk '.$context->label().'.';
+        }
+
+        $items = $this->items()->get()->keyBy(fn (Item $i) => strtolower(trim((string) $i->code)));
+        $changes = [];
+        $issues = [];
+        $unchanged = 0;
+        $seen = [];
+
+        foreach (array_slice($rows, $headIndex + 1, null, true) as $i => $r) {
+            $line = $i + 1;
+            $rawCode = trim((string) ($r[$codeCol] ?? ''));
+            $code = strtolower($rawCode);
+            if ($code === '') {
+                continue;
+            }
+            $item = $items->get($code);
+            if (! $item) {
+                $issues[] = "Baris {$line}: kode \"{$rawCode}\" tidak ditemukan.";
+
+                continue;
+            }
+            if (isset($seen[$code])) {
+                $issues[] = "Baris {$line}: kode {$item->code} ganda, baris ini dilewati.";
+
+                continue;
+            }
+            $seen[$code] = true;
+
+            foreach ($branchCols as $col => $b) {
+                $raw = $r[$col] ?? null;
+                if ($raw === null || trim((string) $raw) === '') {
+                    continue;
+                }
+                if (! is_numeric($raw) || floor((float) $raw) != (float) $raw) {
+                    $issues[] = "Baris {$line}: stok {$b->shortName()} {$item->code} \"{$raw}\" bukan bilangan bulat.";
+
+                    continue;
+                }
+                $val = (int) $raw;
+                if ($val < 0 || $val > 1000000) {
+                    $issues[] = "Baris {$line}: stok {$b->shortName()} {$item->code} harus 0 sampai 1.000.000.";
+
+                    continue;
+                }
+                $before = $stock->available($item->id, $b->id);
+                if ($before === $val) {
+                    $unchanged++;
+
+                    continue;
+                }
+                $changes[] = ['item_id' => $item->id, 'branch_id' => $b->id, 'code' => $item->code, 'name' => $item->name,
+                    'unit' => $item->unit, 'branch' => $b->shortName(), 'before' => $before, 'after' => $val];
+            }
+        }
+
+        return ['changes' => $changes, 'issues' => $issues, 'unchanged' => $unchanged];
+    }
+
+    public function applyOpname(BranchContext $context, StockService $stock): void
+    {
+        if (! $this->opnamePreview || ! $this->opnamePreview['changes']) {
+            $this->closeOpnameImport();
+
+            return;
+        }
+        $this->validate(['opnameNote' => ['required', 'string', 'max:200']], attributes: ['opnameNote' => 'keterangan']);
+
+        // Pratinjau berasal dari properti publik: cabang & barang dicek ulang di server.
+        $allowed = ($context->id() ? $context->options()->where('id', $context->id()) : $context->options())->pluck('id')->all();
+        $itemIds = $this->items()->pluck('id')->all();
+        $note = 'Opname: '.trim($this->opnameNote).' (impor Excel)';
+        $count = 0;
+
+        DB::transaction(function () use ($stock, $allowed, $itemIds, $note, &$count) {
+            foreach ($this->opnamePreview['changes'] as $c) {
+                $itemId = (int) $c['item_id'];
+                $branchId = (int) $c['branch_id'];
+                $after = (int) $c['after'];
+                if (! in_array($branchId, $allowed, true) || ! in_array($itemId, $itemIds, true) || $after < 0) {
+                    continue;
+                }
+                // Selisih dihitung dari stok terkini, bukan dari saat pratinjau.
+                $delta = $after - $stock->available($itemId, $branchId);
+                if ($delta !== 0) {
+                    $stock->move($itemId, $branchId, $delta, 'penyesuaian', ['note' => $note], allowNegative: true);
+                    $count++;
+                }
+            }
+        });
+
+        AuditLog::record('stok.opname_impor', null, ['jumlah' => $count, 'keterangan' => trim($this->opnameNote)]);
+        $this->closeOpnameImport();
+        $this->toast($count ? "Opname diterapkan: {$count} stok disesuaikan." : 'Stok sudah sesuai, tidak ada perubahan.');
+    }
+
     /**
      * Kartu stok satu barang di satu cabang: saldo awal (mutasi sebelum periode) lalu baris berjalan.
      *
@@ -521,6 +714,7 @@ class Stok extends Component
             'lowCount' => $low->count(),
             'stockValue' => (int) $allItems->sum(fn (Item $i) => $i->stocks->sum(fn ($s) => max(0, $s->quantity) * $s->avg_cost)),
             // Menu sidebar sudah memisahkan tab; di halaman hanya tampil tab milik menu yang sama (Pembelian ↔ Pemakaian & opname).
+            'canOpname' => Access::can('stok', 'edit'),
             'tabs' => array_filter($tabs, fn ($k) => self::TAB_MENUS[$k] === self::TAB_MENUS[$this->tab], ARRAY_FILTER_USE_KEY),
         ];
 

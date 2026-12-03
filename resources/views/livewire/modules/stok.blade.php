@@ -8,6 +8,7 @@
             <button type="button" wire:click="export" class="btn-soft">Ekspor Excel</button>
         @elseif ($tab === 'posisi')
             <button type="button" wire:click="exportPosition" class="btn-soft">Ekspor Excel</button>
+            @if ($canOpname)<button type="button" wire:click="openOpnameImport" class="btn-primary">Impor opname</button>@endif
         @endif
     </x-page-header>
 
@@ -419,5 +420,83 @@
                 </div>
             </form>
         </div>
+    @endif
+
+    @if ($showOpnameImport && $canOpname)
+        <x-modal title="Impor opname dari Excel" close="closeOpnameImport" :wide="(bool) $opnamePreview">
+            @if (! $opnamePreview)
+                <form wire:submit="previewOpname" class="grid gap-4">
+                    <ol class="list-decimal space-y-1 pl-5 text-sm text-muted">
+                        <li>Tekan <b>Ekspor Excel</b> di Posisi stok ({{ $context->label() }}).</li>
+                        <li>Ganti angka di kolom <b>Stok &lt;cabang&gt;</b> dengan hasil hitung fisik. Sel yang dikosongkan tidak diubah.</li>
+                        <li>Unggah file itu di sini, periksa pratinjau, lalu terapkan.</li>
+                    </ol>
+                    <div>
+                        <label class="label">File Excel (.xlsx)</label>
+                        <input type="file" wire:model="opnameFile" accept=".xlsx,.xls" class="input py-2.5">
+                        <x-error for="opnameFile" />
+                        <p wire:loading wire:target="opnameFile" class="mt-1.5 text-sm text-muted">Mengunggah…</p>
+                    </div>
+                    <div class="flex justify-end gap-2">
+                        <button type="button" wire:click="closeOpnameImport" class="btn-ghost">Batal</button>
+                        <button class="btn-primary" wire:loading.attr="disabled" wire:target="opnameFile,previewOpname">
+                            <span wire:loading.remove wire:target="previewOpname">Lihat pratinjau</span>
+                            <span wire:loading wire:target="previewOpname">Membaca…</span>
+                        </button>
+                    </div>
+                </form>
+            @else
+                @php $p = $opnamePreview; @endphp
+                <p class="text-sm text-muted"><b class="text-ink">{{ count($p['changes']) }}</b> stok akan disesuaikan · {{ $p['unchanged'] }} sudah sesuai{{ $p['issues'] ? ' · '.count($p['issues']).' dilewati' : '' }}.</p>
+
+                @if ($p['changes'])
+                    <div class="mt-3 max-h-80 overflow-auto rounded-xl border border-line">
+                        <table class="w-full text-left text-sm">
+                            <thead class="sticky top-0 bg-canvas text-[10px] font-medium text-muted uppercase">
+                                <tr><th class="py-2.5 pl-4">Barang</th><th>Cabang</th><th class="text-right">Sistem</th><th class="text-right">Fisik</th><th class="pr-4 text-right">Selisih</th></tr>
+                            </thead>
+                            <tbody>
+                                @foreach ($p['changes'] as $c)
+                                    @php $d = $c['after'] - $c['before']; @endphp
+                                    <tr class="border-t border-line">
+                                        <td class="py-2 pl-4"><p class="font-medium">{{ $c['name'] }}</p><p class="text-[11px] text-muted">{{ $c['code'] }} · {{ $c['unit'] }}</p></td>
+                                        <td>{{ $c['branch'] }}</td>
+                                        <td class="text-right text-muted">{{ $c['before'] }}</td>
+                                        <td class="text-right font-semibold">{{ $c['after'] }}</td>
+                                        <td @class(['pr-4 text-right font-semibold', 'text-brand-600' => $d > 0, 'text-rose-ink' => $d < 0])>{{ $d > 0 ? '+' : '' }}{{ $d }}</td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                @endif
+
+                @if ($p['issues'])
+                    <div class="mt-3 max-h-40 overflow-auto rounded-xl bg-amber-soft p-3 text-xs text-amber-ink">
+                        <p class="font-semibold">Baris dilewati:</p>
+                        <ul class="mt-1 list-disc space-y-0.5 pl-4">@foreach ($p['issues'] as $msg)<li>{{ $msg }}</li>@endforeach</ul>
+                    </div>
+                @endif
+
+                @if ($p['changes'])
+                    <form wire:submit="applyOpname" class="mt-4 grid gap-3">
+                        <div>
+                            <label class="label">Keterangan opname</label>
+                            <input type="text" wire:model="opnameNote" class="input" placeholder="mis. Opname akhir bulan Desember">
+                            <x-error for="opnameNote" />
+                        </div>
+                        <div class="flex justify-end gap-2">
+                            <button type="button" wire:click="openOpnameImport" class="btn-ghost">Ganti file</button>
+                            <button class="btn-primary" wire:loading.attr="disabled" wire:target="applyOpname">Terapkan opname</button>
+                        </div>
+                    </form>
+                @else
+                    <div class="mt-4 flex justify-end gap-2">
+                        <button type="button" wire:click="openOpnameImport" class="btn-ghost">Ganti file</button>
+                        <button type="button" wire:click="closeOpnameImport" class="btn-primary">Tutup</button>
+                    </div>
+                @endif
+            @endif
+        </x-modal>
     @endif
 </div>

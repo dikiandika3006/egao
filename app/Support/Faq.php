@@ -538,6 +538,14 @@ class Faq
         ],
         [
             'group' => 'Stok & lab',
+            'q' => 'Bagaimana impor hasil stock opname dari Excel?',
+            'a' => 'Di Manajemen stok › Posisi stok tekan "Ekspor Excel", lalu ganti angka di kolom "Stok <cabang>" dengan hasil hitung fisik (sel yang dikosongkan tidak diubah; kolom lain diabaikan). Tekan "Impor opname", unggah file itu, periksa pratinjau (stok sistem → fisik dan selisihnya, beserta baris yang dilewati karena kode tidak ditemukan atau angka tidak valid), isi keterangan, lalu "Terapkan opname". Barang dicocokkan lewat Kode; selisih dicatat sebagai penyesuaian "Opname" di Kartu stok, sama seperti opname manual. Pada "Semua cabang" semua kolom cabang ikut diproses; bila satu cabang dipilih, hanya kolom cabang itu. Tombol hanya tampil bagi peran dengan izin Edit "Pembelian & opname".',
+            'where' => 'Manajemen stok › Posisi stok',
+            'roles' => 'Owner',
+            'tags' => 'impor import excel opname stok fisik hitung posisi stok upload',
+        ],
+        [
+            'group' => 'Stok & lab',
             'q' => 'Bagaimana mencatat order ke lab gigi dan pembayarannya?',
             'a' => 'Buka Order lab gigi › "+ Order lab": pasien, nama lab, pekerjaan (mis. mahkota PFM), gigi, tanggal kirim, perkiraan jadi, dan biaya dari lab. Perbarui status "Sudah diterima dari lab" lalu "Sudah dipasang". Saat klinik membayar tagihan lab tekan "Bayar ke lab" — otomatis tercatat sebagai pengeluaran kategori "Lab gigi" hari itu (bila salah, "Batalkan bayar" menghapus pengeluarannya). Order yang belum dibayar terlihat di kartu "Utang ke lab". Biaya ke pasien tetap ditagih lewat tindakan di rekam medis/kasir.',
             'where' => 'Order lab gigi',

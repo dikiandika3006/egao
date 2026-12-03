@@ -20,7 +20,7 @@ class Access
     public const ABILITIES = ['lihat' => 'Lihat', 'edit' => 'Edit', 'keuangan' => 'Keuangan'];
 
     /** Menu yang punya angka rupiah yang bisa disembunyikan tersendiri. */
-    public const FINANCE_MENUS = ['dashboard', 'rekam-medis', 'stok', 'lab', 'master-barang', 'tindakan', 'gaji', 'posisi-stok', 'kartu-stok'];
+    public const FINANCE_MENUS = ['dashboard', 'rekam-medis', 'stok', 'lab', 'master-barang', 'tindakan', 'gaji', 'posisi-stok', 'kartu-stok', 'laporan-kunjungan'];
 
     /** Menu yang isinya seluruhnya angka uang: keuangan ikut izin lihat. */
     public const MONEY_ONLY_MENUS = ['kasir', 'laporan', 'pengeluaran', 'tarif-gaji', 'laporan-stok'];

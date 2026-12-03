@@ -55,6 +55,7 @@ Route::middleware('auth')->group(function () {
             'absensi' => Modules\Absensi::class,
             'dokter' => Modules\Dokter::class,
             'laporan' => Modules\Laporan::class,
+            'laporan-kunjungan' => Modules\LaporanKunjungan::class,
             'pengeluaran' => Modules\Pengeluaran::class,
             'gaji' => Modules\Gaji::class,
             'pengaturan' => Modules\Pengaturan::class,

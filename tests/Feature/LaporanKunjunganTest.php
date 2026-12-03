@@ -1,11 +1,11 @@
 <?php
 
 /**
- * Laporan › tab Kunjungan: pasien baru vs lama, demografi, tindakan, perkiraan bulan depan, ekspor Excel.
+ * Menu Laporan kunjungan: pasien baru vs lama, demografi, tindakan, perkiraan bulan depan, ekspor Excel.
  */
 
 use App\Enums\VisitStatus;
-use App\Livewire\Modules\Laporan;
+use App\Livewire\Modules\LaporanKunjungan;
 use App\Models\Appointment;
 use App\Models\Branch;
 use App\Models\Doctor;
@@ -119,13 +119,12 @@ it('perkiraan bulan depan memakai janji temu terjadwal dan rata-rata bulan sebel
         ->and($f['avg_new'])->not->toBeNull();
 });
 
-it('menampilkan tab Kunjungan dan mengekspor Excel', function () {
+it('menampilkan menu Laporan kunjungan dan mengekspor Excel', function () {
     $p = ($this->patient)('Rina Rekap', 'P', '1995-05-05', false, ['occupation' => 'guru', 'referred_by' => 'drg. Sari']);
     ($this->visit)($p, '2026-03-05');
 
-    Livewire::test(Laporan::class)
+    Livewire::test(LaporanKunjungan::class)
         ->set('from', '2026-03-01')->set('to', '2026-03-31')
-        ->call('setTab', 'kunjungan')
         ->assertSee('pasien baru per bulan')
         ->assertSee('Kelompok umur')
         ->assertSee('Guru')
@@ -133,4 +132,12 @@ it('menampilkan tab Kunjungan dan mengekspor Excel', function () {
         ->assertSee('Lama tidak kembali')
         ->call('export')
         ->assertFileDownloaded('laporan-kunjungan-semua-cabang-20260301_20260331.xlsx');
+});
+
+it('menu Laporan kunjungan terpisah dan tertutup untuk Admin', function () {
+    $this->get(route('laporan-kunjungan'))->assertOk()->assertSee('Laporan kunjungan');
+
+    test()->actingAs(User::where('username', 'admin')->firstOrFail());
+    session([BranchContext::SESSION_ROLE => 'admin', BranchContext::SESSION_BRANCH => $this->batu->id]);
+    $this->get(route('laporan-kunjungan'))->assertForbidden();
 });

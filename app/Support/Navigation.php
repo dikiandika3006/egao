@@ -113,6 +113,12 @@ class Navigation
                 'subtitle' => 'Pemasukan, pengeluaran, dan selisih kas per cabang.',
                 'breadcrumb' => ['Manajemen', 'Laporan'], 'requirements' => 'FR-LAP-01 – 10',
             ],
+            'laporan-kunjungan' => [
+                'group' => 'manajemen', 'number' => null, 'label' => 'Laporan kunjungan', 'route' => 'laporan-kunjungan', 'path' => '/laporan-kunjungan',
+                'roles' => [Role::Owner], 'title' => 'Laporan kunjungan',
+                'subtitle' => 'Pasien baru & lama, tren dan perkiraan, demografi, tindakan, operasional, dan retensi pasien.',
+                'breadcrumb' => ['Manajemen', 'Laporan kunjungan'], 'requirements' => 'Permintaan Owner 3 Des 2026: rekap kunjungan untuk analisis',
+            ],
             'pengeluaran' => [
                 'group' => 'manajemen', 'number' => null, 'label' => 'Pengeluaran', 'route' => 'pengeluaran', 'path' => '/pengeluaran',
                 'roles' => [Role::Owner], 'title' => 'Pengeluaran',

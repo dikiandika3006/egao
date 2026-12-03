@@ -70,7 +70,7 @@
                 @endforeach
             </div>
         </div>
-        <p class="mt-3 text-[11px] text-muted">Angka hijau di atas batang = pasien baru. 12 bulan sampai {{ $v['to']->translatedFormat('F Y') }}.</p>
+        <p class="mt-3 text-[11px] text-muted"><span class="sm:hidden">Geser grafik ke samping untuk melihat semua bulan. </span>Angka hijau di atas batang = pasien baru. 12 bulan sampai {{ $v['to']->translatedFormat('F Y') }}.</p>
     </section>
 
     <section class="card space-y-4 p-5">
@@ -129,13 +129,13 @@
         <h3 class="font-semibold">Kelompok umur</h3>
         <ul class="mt-4 space-y-2.5 text-sm">
             @foreach ($v['ages'] as $a)
-                <li class="grid grid-cols-[110px_minmax(0,1fr)_90px] items-center gap-3">
+                <li class="grid grid-cols-[64px_minmax(0,1fr)_auto] items-center gap-2 sm:grid-cols-[110px_minmax(0,1fr)_120px] sm:gap-3">
                     <span>{{ $a['label'] }}{{ $a['label'] === \App\Support\VisitReport::UNKNOWN_AGE ? '' : ' th' }}</span>
                     <span class="flex h-3 overflow-hidden rounded-full bg-mist" style="width: {{ max(2, $pct($a['total'], $maxAge)) }}%">
                         <span class="bg-sky-ink/70" style="width: {{ $pct($a['L'], max(1, $a['total'])) }}%"></span>
                         <span class="bg-rose-ink/60" style="width: {{ $pct($a['P'], max(1, $a['total'])) }}%"></span>
                     </span>
-                    <span class="text-right"><b>{{ $a['total'] }}</b> <span class="text-[11px] text-muted">L {{ $a['L'] }} · P {{ $a['P'] }}</span></span>
+                    <span class="text-right"><b>{{ $a['total'] }}</b> <span class="block text-[11px] text-muted sm:inline">L {{ $a['L'] }} · P {{ $a['P'] }}</span></span>
                 </li>
             @endforeach
         </ul>
@@ -265,7 +265,7 @@
         <h3 class="font-semibold">Hari tersibuk</h3>
         <ul class="mt-3 space-y-2 text-sm">
             @foreach ($v['weekdays'] as $d)
-                <li class="grid grid-cols-[70px_minmax(0,1fr)_110px] items-center gap-3">
+                <li class="grid grid-cols-[56px_minmax(0,1fr)_auto] items-center gap-2 sm:grid-cols-[70px_minmax(0,1fr)_110px] sm:gap-3">
                     <span>{{ $d['label'] }}</span>
                     <span class="h-2.5 rounded-full bg-mist"><span class="block h-2.5 rounded-full bg-brand-600/70" style="width: {{ $pct($d['count'], $maxWeek) }}%"></span></span>
                     <span class="text-right"><b>{{ $d['count'] }}</b> <span class="text-[11px] text-muted">± {{ $d['avg'] }}/hari</span></span>

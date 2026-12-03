@@ -76,6 +76,14 @@
                                                 </svg>
                                             </button>
                                         @endif
+                                        @if ($canDelete && ! $p->has_history)
+                                            <button type="button" wire:click="askDelete({{ $p->id }})" title="Hapus (belum ada riwayat)" aria-label="Hapus {{ $p->name }}"
+                                                class="grid size-9 place-items-center rounded-lg text-muted transition hover:bg-rose-soft hover:text-rose-ink">
+                                                <svg class="size-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                                    <path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/>
+                                                </svg>
+                                            </button>
+                                        @endif
                                     </div>
                                 </td>
                             </tr>
@@ -151,6 +159,9 @@
                     @if ($canRegister)
                         <a href="{{ route('antrean', ['pasien' => $detail->id]) }}" wire:navigate class="btn-primary flex-1">Daftarkan ke antrean</a>
                         <button type="button" wire:click="edit({{ $detail->id }})" class="btn-ghost">Ubah data</button>
+                    @endif
+                    @if ($canDelete && $detailDeletable)
+                        <button type="button" wire:click="askDelete({{ $detail->id }})" class="btn-ghost text-rose-ink">Hapus</button>
                     @endif
                 </div>
 
@@ -308,6 +319,17 @@
                     </div>
                 </form>
             @endif
+        </x-modal>
+    @endif
+
+    @if ($deleting && $canDelete)
+        <x-modal title="Hapus data pasien?" close="cancelDelete">
+            <p class="text-sm">Data <b>{{ $deleting->name }}</b> ({{ $deleting->rmCode() }}) akan dihapus permanen.</p>
+            <p class="mt-2 text-sm text-muted">Hanya bisa untuk pasien yang belum pernah punya kunjungan, tagihan, janji temu, rekam medis, order lab, atau riwayat impor. Pakai untuk data salah input atau dobel.</p>
+            <div class="mt-5 flex justify-end gap-2">
+                <button type="button" wire:click="cancelDelete" class="btn-ghost">Batal</button>
+                <button type="button" wire:click="confirmDelete" wire:loading.attr="disabled" class="btn-primary bg-rose-ink hover:bg-rose-ink/90">Hapus permanen</button>
+            </div>
         </x-modal>
     @endif
 </div>

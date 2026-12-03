@@ -59,6 +59,32 @@ class Patient extends Model
         return $this->hasMany(PatientLegacyVisit::class);
     }
 
+    /** Tabel yang menandakan pasien sudah punya riwayat/transaksi; pasien seperti itu tidak boleh dihapus. */
+    public const HISTORY_TABLES = [
+        'visits', 'invoices', 'appointments', 'medical_records', 'tooth_findings', 'lab_orders', 'patient_legacy_visits',
+    ];
+
+    /** Tambah kolom has_history (bool) ke query daftar, tanpa N+1. */
+    public function scopeWithHistoryFlag(Builder $query): Builder
+    {
+        $sql = collect(self::HISTORY_TABLES)
+            ->map(fn ($t) => "exists (select 1 from {$t} where {$t}.patient_id = patients.id)")
+            ->implode(' or ');
+
+        return $query->addSelect('patients.*')->selectRaw("({$sql}) as has_history");
+    }
+
+    public function hasHistory(): bool
+    {
+        foreach (self::HISTORY_TABLES as $table) {
+            if (\Illuminate\Support\Facades\DB::table($table)->where('patient_id', $this->id)->exists()) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public function latestVisit(): HasOne
     {
         return $this->hasOne(Visit::class)->latestOfMany('visit_date');

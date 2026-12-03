@@ -29,7 +29,10 @@ class Pasien extends Component
     public const MENU = 'pasien';
 
     /** Boleh tanpa izin Edit (lihat ModulePage). */
-    public const READ_ACTIONS = ['open', 'close', 'closeForm', 'closeImport', 'toggleReveal', 'downloadImportReport'];
+    public const READ_ACTIONS = ['open', 'close', 'closeForm', 'closeImport', 'toggleReveal', 'downloadImportReport', 'cancelDelete'];
+
+    /** Pasien yang akan dihapus (konfirmasi). Hanya pasien tanpa riwayat apa pun, khusus Owner. */
+    public ?int $deletingId = null;
 
     #[Url(as: 'q', except: '')]
     public string $search = '';
@@ -298,6 +301,62 @@ class Pasien extends Component
         }
     }
 
+    // ── Hapus pasien (salah input / dobel) ──────────────────────────
+
+    /** Hapus pasien khusus Owner dengan izin Edit Data pasien. */
+    private function authorizeDelete(): void
+    {
+        abort_unless(app(BranchContext::class)->is(Role::Owner) && $this->canEditMenu(), 403);
+    }
+
+    public function askDelete(int $id): void
+    {
+        $this->authorizeDelete();
+        $this->deletingId = $this->query()->findOrFail($id)->id;
+    }
+
+    public function cancelDelete(): void
+    {
+        $this->deletingId = null;
+    }
+
+    public function confirmDelete(): void
+    {
+        $this->authorizeDelete();
+        if (! $this->deletingId) {
+            return;
+        }
+
+        $blocked = false;
+        $name = DB::transaction(function () use (&$blocked) {
+            $p = $this->query()->lockForUpdate()->findOrFail($this->deletingId);
+            if ($p->hasHistory()) {
+                $blocked = true;
+
+                return $p->name;
+            }
+
+            AuditLog::record('pasien.hapus', null, [
+                'patient_id' => $p->id, 'nama' => $p->name, 'no_rm' => $p->rmCode(), 'branch_id' => $p->branch_id,
+            ]);
+            $p->delete();
+
+            return $p->name;
+        });
+
+        $this->deletingId = null;
+        if ($blocked) {
+            $this->toast("{$name} sudah punya riwayat kunjungan/transaksi, tidak bisa dihapus.");
+
+            return;
+        }
+
+        if ($this->selected) {
+            $this->selected = null;
+        }
+        $this->toast("Pasien {$name} dihapus.");
+    }
+
     private function query()
     {
         return Patient::query()->where('clinic_id', $this->clinicId());
@@ -310,6 +369,7 @@ class Pasien extends Component
             ->when($this->filter === 'rujukan', fn ($q) => $q->whereNotNull('referred_by'))
             ->when($this->branchFilter !== '', fn ($q) => $q->where('branch_id', (int) $this->branchFilter))
             ->with(['latestVisit.branch', 'branch'])
+            ->when($context->is(Role::Owner), fn ($q) => $q->withHistoryFlag())
             ->orderByDesc('updated_at')
             ->paginate(15);
 
@@ -339,6 +399,9 @@ class Pasien extends Component
             'branches' => $this->branches(),
             'canRegister' => $context->is(Role::Admin, Role::Owner) && $this->canEditMenu(),
             'canImport' => $context->is(Role::Owner),
+            'canDelete' => $context->is(Role::Owner) && $this->canEditMenu(),
+            'detailDeletable' => $detail && $context->is(Role::Owner) && ! $detail->hasHistory(),
+            'deleting' => $this->deletingId ? $this->query()->find($this->deletingId) : null,
         ]);
     }
 }

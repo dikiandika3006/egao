@@ -212,6 +212,14 @@ class Faq
         // ── Pasien, antrean & janji ──────────────────────────────────
         [
             'group' => 'Pasien, antrean & janji',
+            'q' => 'Bagaimana menghapus data pasien yang salah input atau dobel?',
+            'a' => 'Di Data pasien, Owner melihat ikon tempat sampah di kolom paling kanan (atau tombol "Hapus" di detail pasien) hanya pada pasien yang belum pernah punya riwayat: kunjungan, tagihan/penjualan, janji temu, rekam medis, order lab, maupun riwayat kunjungan hasil impor. Tekan, lalu "Hapus permanen". Pasien yang sudah punya riwayat tidak bisa dihapus agar rekam medis dan transaksi tetap utuh; untuk data dobel seperti itu, perbaiki salah satunya lewat "Ubah data". Setiap penghapusan tercatat di jejak audit.',
+            'where' => 'Master data › Data pasien',
+            'roles' => 'Owner',
+            'tags' => 'hapus pasien delete dobel ganda salah input',
+        ],
+        [
+            'group' => 'Pasien, antrean & janji',
             'q' => 'Pasien minta ganti jadwal atau tidak jadi datang',
             'a' => 'Di Janji temu tekan "Jadwal ulang" pada janji pasien. Tanggal, jam, cabang (semua cabang klinik, misalnya pindah dari Batu ke Malang), dan dokter bisa diganti; alasan wajib diisi bila salah satunya berubah. Riwayat jadwal lama tersimpan dan tampil "Dijadwal ulang n×" di daftar. Pasien tidak jadi datang: menu ⋯ › Batalkan atau Tidak datang, alasan boleh diisi. Janji yang Batal/Tidak datang tetap bisa dijadwal ulang kapan saja, termasuk yang tanggalnya sudah lewat. Janji yang dipindah ke cabang lain hilang dari daftar cabang asal dan muncul di cabang tujuan; Google Calendar ikut diperbarui.',
             'where' => 'Janji temu',

@@ -151,6 +151,14 @@ class Faq
             'tags' => 'laporan kunjungan rekap pasien baru lama gender jenis kelamin umur usia tindakan diagnosis perkiraan bulan depan proyeksi retensi tidak kembali dokter jam sibuk analisa',
         ],
         [
+            'group' => 'Keuangan',
+            'q' => 'Bagaimana membaca grafik di Laporan analisa?',
+            'a' => 'Buka menu "Laporan analisa" (sidebar, grup Manajemen, di bawah Laporan kunjungan). Pilih rentang tanggal (Dari–Sampai, maksimal 5 tahun) atau tombol cepat 3 bln / 6 bln / 12 bln / Tahun ini / 3 thn, lalu skala Mingguan (Senin–Minggu), Bulanan, atau Tahunan. Cabang mengikuti pilihan cabang di atas; saat "Semua cabang" grafik pemasukan menampilkan garis Total beserta garis tiap cabang. Arahkan kursor atau sentuh grafik untuk melihat angka tiap minggu/bulan/tahun. Isinya: (1) angka utama — pemasukan dibanding periode sebelumnya yang sama panjang, rata-rata per minggu/bulan/tahun, periode tertinggi, laba kas; (2) grafik pemasukan; (3) 10 tindakan dengan pemasukan terbesar; (4) pemasukan vs pengeluaran dengan garis laba kas; (5) komposisi metode pembayaran; (6) pemasukan tindakan per dokter; (7) rata-rata pemasukan per kunjungan. Pemasukan = pembayaran yang diterima kasir menurut tanggal bayar (sama dengan menu Laporan); angka tindakan & dokter diambil dari tagihan yang sudah lunas dan belum dikurangi diskon tagihan.',
+            'where' => 'Laporan analisa',
+            'roles' => 'Owner',
+            'tags' => 'laporan analisa grafik chart pemasukan mingguan bulanan tahunan cabang tindakan terlaris top 10 metode bayar dokter laba kas pengeluaran rata-rata per kunjungan saham tren',
+        ],
+        [
             'group' => 'Gaji & bagi hasil',
             'q' => 'Bagaimana gaji masuk ke pengeluaran dan laporan?',
             'a' => 'Di Gaji & bagi hasil, pilih bulan lalu tekan tombol "Catat ke pengeluaran". Total gaji dan bagi hasil otomatis dicatat sebagai pengeluaran kategori "Gaji dan bagi hasil" per cabang. Bila setting gaji atau biaya modal diubah lalu bulan lama dicatat ulang, nilainya ikut berubah. Pengeluaran otomatis ini tidak bisa diubah dari menu Pengeluaran; bila ada perubahan, tekan "Perbarui di pengeluaran" di menu Gaji.',

@@ -56,6 +56,7 @@ Route::middleware('auth')->group(function () {
             'dokter' => Modules\Dokter::class,
             'laporan' => Modules\Laporan::class,
             'laporan-kunjungan' => Modules\LaporanKunjungan::class,
+            'laporan-analisa' => Modules\LaporanAnalisa::class,
             'pengeluaran' => Modules\Pengeluaran::class,
             'gaji' => Modules\Gaji::class,
             'pengaturan' => Modules\Pengaturan::class,

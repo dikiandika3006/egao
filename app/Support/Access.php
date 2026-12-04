@@ -23,7 +23,7 @@ class Access
     public const FINANCE_MENUS = ['dashboard', 'rekam-medis', 'stok', 'lab', 'master-barang', 'tindakan', 'gaji', 'posisi-stok', 'kartu-stok', 'laporan-kunjungan'];
 
     /** Menu yang isinya seluruhnya angka uang: keuangan ikut izin lihat. */
-    public const MONEY_ONLY_MENUS = ['kasir', 'laporan', 'pengeluaran', 'tarif-gaji', 'laporan-stok'];
+    public const MONEY_ONLY_MENUS = ['kasir', 'laporan', 'pengeluaran', 'tarif-gaji', 'laporan-stok', 'laporan-analisa'];
 
     /** Menu yang tidak diatur di matriks: Pengaturan & Master user khusus Owner, Tentang terbuka untuk semua. */
     public const FIXED_MENUS = ['pengaturan', 'master-user', 'tentang'];

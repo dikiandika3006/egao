@@ -119,6 +119,12 @@ class Navigation
                 'subtitle' => 'Pasien baru & lama, tren dan perkiraan, demografi, tindakan, operasional, dan retensi pasien.',
                 'breadcrumb' => ['Manajemen', 'Laporan kunjungan'], 'requirements' => 'Permintaan Owner 3 Des 2026: rekap kunjungan untuk analisis',
             ],
+            'laporan-analisa' => [
+                'group' => 'manajemen', 'number' => null, 'label' => 'Laporan analisa', 'route' => 'laporan-analisa', 'path' => '/laporan-analisa',
+                'roles' => [Role::Owner], 'title' => 'Laporan analisa',
+                'subtitle' => 'Grafik pemasukan mingguan, bulanan, tahunan per cabang, tindakan terlaris, kas, metode bayar, dan dokter.',
+                'breadcrumb' => ['Manajemen', 'Laporan analisa'], 'requirements' => 'Permintaan Owner 4 Des 2026: laporan berbentuk grafik',
+            ],
             'pengeluaran' => [
                 'group' => 'manajemen', 'number' => null, 'label' => 'Pengeluaran', 'route' => 'pengeluaran', 'path' => '/pengeluaran',
                 'roles' => [Role::Owner], 'title' => 'Pengeluaran',

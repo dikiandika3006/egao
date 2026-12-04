@@ -140,6 +140,12 @@ class About
 
     public const CHANGELOG = [
         [
+            'date' => '4 Desember 2026',
+            'changes' => [
+                'Menu baru "Laporan analisa" (grup Manajemen, Owner) berisi grafik: pemasukan per minggu/bulan/tahun model grafik saham (garis Total + tiap cabang saat Semua cabang, sentuh/hover untuk angka), 10 tindakan dengan pemasukan terbesar, pemasukan vs pengeluaran dengan laba kas, komposisi metode pembayaran, pemasukan tindakan per dokter, dan rata-rata pemasukan per kunjungan. Rentang tanggal bebas (maks. 5 tahun) dengan perbandingan ke periode sebelumnya.',
+            ],
+        ],
+        [
             'date' => '3 Desember 2026',
             'changes' => [
                 'Hapus pasien: tombol hapus selalu tampil untuk Owner dengan peringatan alasan bila tidak bisa dihapus. Pasien yang baru masuk antrean (belum diperiksa) atau hanya punya janji temu bisa dihapus setelah konfirmasi; antrean, janji temu, dan acara Google Calendar-nya ikut terhapus.',

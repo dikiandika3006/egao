@@ -15,7 +15,9 @@ use Livewire\Component;
 use Livewire\WithFileUploads;
 
 /**
- * Pengeluaran (FR-PNG-01 … 05): biaya operasional per cabang. Kategori sistem (gaji & bagi hasil) diisi otomatis.
+ * Pengeluaran (FR-PNG-01 … 05): biaya operasional per cabang. Kategori sistem "Gaji dan bagi hasil" diisi otomatis dari
+ * menu Gaji (baris "[GJI …]", terkunci), dan juga boleh dipilih manual untuk gaji di luar sistem; baris manual tidak
+ * tersentuh saat posting gaji karena posting hanya mengganti baris bertanda.
  */
 class Pengeluaran extends Component
 {
@@ -73,7 +75,7 @@ class Pengeluaran extends Component
     public function edit(int $id): void
     {
         $e = $this->query()->findOrFail($id);
-        abort_if($e->category->is_system, 422, 'Pengeluaran otomatis diubah dari menu Gaji & bagi hasil.');
+        abort_if($e->isPayrollAuto(), 422, 'Pengeluaran otomatis diubah dari menu Gaji & bagi hasil.');
 
         $this->resetValidation();
         $this->editingId = $e->id;
@@ -89,18 +91,22 @@ class Pengeluaran extends Component
     {
         $data = $this->validate([
             'expense.branch_id' => ['required', Rule::in($context->id() ? [$context->id()] : $context->options()->pluck('id')->all())],
-            'expense.expense_category_id' => ['required', Rule::exists('expense_categories', 'id')->where('clinic_id', $this->clinicId())->where('is_system', false)],
+            'expense.expense_category_id' => ['required', Rule::exists('expense_categories', 'id')->where('clinic_id', $this->clinicId())],
             'expense.date' => ['required', 'date', 'before_or_equal:today'],
             'expense.amount' => ['required', 'integer', 'min:1', 'max:1000000000'],
-            'expense.description' => ['nullable', 'string', 'max:255'],
+            // Awalan "[GJI" dicadangkan untuk baris otomatis menu Gaji (yang diganti saat posting ulang).
+            'expense.description' => ['nullable', 'string', 'max:255', 'not_regex:/^\s*\[GJI/i'],
             'proof' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:4096'],
-        ], attributes: [
+        ], [
+            'expense.description.not_regex' => 'Keterangan tidak boleh diawali "[GJI" (khusus pencatatan otomatis menu Gaji).',
+        ], [
             'expense.branch_id' => 'cabang', 'expense.expense_category_id' => 'kategori', 'expense.date' => 'tanggal',
-            'expense.amount' => 'nominal', 'proof' => 'bukti',
+            'expense.amount' => 'nominal', 'expense.description' => 'keterangan', 'proof' => 'bukti',
         ])['expense'];
 
         $data['description'] = $data['description'] ?: null;
         $e = $this->editingId ? $this->query()->findOrFail($this->editingId) : new Expense(['created_by' => auth()->id()]);
+        abort_if($e->exists && $e->isPayrollAuto(), 422);
 
         if ($this->proof) {
             if ($e->proof_path) {
@@ -120,7 +126,7 @@ class Pengeluaran extends Component
     public function delete(int $id): void
     {
         $e = $this->query()->findOrFail($id);
-        abort_if($e->category->is_system, 422);
+        abort_if($e->isPayrollAuto(), 422);
         AuditLog::record('expense.deleted', $e, $e->only(['branch_id', 'date', 'amount', 'description']));
         if ($e->proof_path) {
             Storage::disk('local')->delete($e->proof_path);
@@ -163,6 +169,8 @@ class Pengeluaran extends Component
             ->orderByDesc('date')->orderByDesc('id')
             ->get();
 
+        // Kategori gaji selalu tersedia untuk input manual (gaji di luar sistem), meski belum pernah diposting dari menu Gaji.
+        ExpenseCategory::firstOrCreate(['clinic_id' => $this->clinicId(), 'is_system' => true], ['name' => 'Gaji dan bagi hasil']);
         $categories = ExpenseCategory::where('clinic_id', $this->clinicId())->orderBy('is_system')->orderBy('name')->get();
 
         return $this->page('pengeluaran', 'livewire.modules.pengeluaran', [

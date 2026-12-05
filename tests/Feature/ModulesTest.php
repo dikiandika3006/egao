@@ -193,22 +193,76 @@ it('dokter tidak bisa mengubah jadwal', function () {
     Livewire::test(Jadwal::class)->call('newRoutine')->assertForbidden();
 });
 
-it('mencatat pengeluaran dan menolak kategori sistem', function () {
+it('mencatat pengeluaran biasa', function () {
     moduleLogin('owner', 'owner', $this->batu->id);
-    $system = ExpenseCategory::where('is_system', true)->first();
     $normal = ExpenseCategory::where('is_system', false)->first();
 
     Livewire::test(Pengeluaran::class)
         ->call('create')
-        ->set('expense.expense_category_id', $system->id)
-        ->set('expense.amount', 100_000)
-        ->call('save')
-        ->assertHasErrors('expense.expense_category_id')
         ->set('expense.expense_category_id', $normal->id)
+        ->set('expense.amount', 100_000)
         ->call('save')
         ->assertHasNoErrors();
 
     expect(Expense::where('expense_category_id', $normal->id)->where('amount', 100_000)->where('branch_id', $this->batu->id)->exists())->toBeTrue();
+});
+
+it('gaji di luar sistem bisa diinput manual di kategori gaji, bisa diubah/dihapus, dan tidak terhapus saat posting gaji', function () {
+    moduleLogin('owner', 'owner', $this->batu->id);
+    $gaji = ExpenseCategory::firstOrCreate(['clinic_id' => auth()->user()->clinic_id, 'is_system' => true], ['name' => 'Gaji dan bagi hasil']);
+    $bulanLalu = now()->subMonthNoOverflow()->endOfMonth()->toDateString();
+
+    // Awalan [GJI dicadangkan untuk baris otomatis.
+    Livewire::test(Pengeluaran::class)
+        ->call('create')
+        ->set('expense.expense_category_id', $gaji->id)
+        ->set('expense.date', $bulanLalu)
+        ->set('expense.amount', 3_000_000)
+        ->set('expense.description', '[GJI palsu')
+        ->call('save')
+        ->assertHasErrors('expense.description')
+        ->set('expense.description', 'Gaji asisten bulan lalu (manual)')
+        ->call('save')
+        ->assertHasNoErrors();
+
+    $manual = Expense::where('description', 'Gaji asisten bulan lalu (manual)')->firstOrFail();
+    expect($manual->expense_category_id)->toBe($gaji->id)
+        ->and($manual->date->toDateString())->toBe($bulanLalu)
+        ->and($manual->isPayrollAuto())->toBeFalse();
+
+    Livewire::test(Pengeluaran::class)
+        ->call('edit', $manual->id)
+        ->set('expense.amount', 3_500_000)
+        ->call('save')
+        ->assertHasNoErrors();
+    expect($manual->fresh()->amount)->toBe(3_500_000);
+
+    // Posting gaji bulan lalu & bulan ini tidak menyentuh baris manual.
+    moduleLogin('owner', 'owner', 'all');
+    Livewire::test(Gaji::class)->set('month', now()->subMonthNoOverflow()->format('Y-m'))->call('post');
+    Livewire::test(Gaji::class)->call('post');
+    expect($manual->fresh())->not->toBeNull()->and($manual->fresh()->amount)->toBe(3_500_000);
+
+    // Baris otomatis tetap terkunci.
+    $auto = Expense::where('expense_category_id', $gaji->id)->where('description', 'like', '[GJI %')->firstOrFail();
+    if ($auto) {
+        expect($auto->isPayrollAuto())->toBeTrue();
+        Livewire::test(Pengeluaran::class)->call('edit', $auto->id)->assertStatus(422);
+        Livewire::test(Pengeluaran::class)->call('delete', $auto->id)->assertStatus(422);
+    }
+
+    moduleLogin('owner', 'owner', $this->batu->id);
+    Livewire::test(Pengeluaran::class)->call('delete', $manual->id)->assertHasNoErrors();
+    expect(Expense::find($manual->id))->toBeNull();
+});
+
+it('kategori gaji muncul di pilihan pengeluaran meski belum pernah diposting', function () {
+    moduleLogin('owner', 'owner', $this->batu->id);
+    ExpenseCategory::where('is_system', true)->each(fn ($c) => $c->expenses()->delete() || true);
+    ExpenseCategory::where('is_system', true)->delete();
+
+    Livewire::test(Pengeluaran::class)->call('create')->assertSee('Gaji dan bagi hasil');
+    expect(ExpenseCategory::where('is_system', true)->count())->toBe(1);
 });
 
 it('menghitung bagi hasil dan mencatatnya ke pengeluaran tanpa dobel', function () {

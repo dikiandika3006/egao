@@ -145,6 +145,7 @@ class About
             'changes' => [
                 'Impor Excel data pasien lama Cabang Malang (perintah egao:sql-rekam-excel --branch=MLG): No. RM Malang tetap berformat 2A-001 sesuai berkas fisik, tempat & tanggal lahir ikut diisi, pasien diberi penanda Cabang Malang. Pasien yang sudah ada (nama mirip + telp/NIK/tanggal lahir sama) dipakai apa adanya, hanya dilengkapi data kosongnya; pasien 2A-xxx yang diinput manual dengan nomor bergeser disamakan ke No. RM Excel dan dipindah ke Cabang Malang. Semua pasien di Excel dianggap pasien lama (tanpa biaya pendaftaran). Pencarian No. RM menerima "2a-1" → 2A-001.',
                 'Slip gaji (khusus Owner) kini memuat riwayat per tindakan: pasien (nama & No. RM), tindakan, dan pembagian fee. Slip dokter menambah kolom Pasien dan Klinik (harga setelah diskon − fee dokter); slip asisten kini merinci tiap tindakan yang didampingi (dokter, dasar, aturan %/nominal, fee). Kertas slip menjadi A4. Di Gaji & bagi hasil, klik baris › "Riwayat per tindakan".',
+                'Pengeluaran: kategori "Gaji dan bagi hasil" kini bisa dipilih manual untuk gaji di luar sistem (mis. bulan sebelum aplikasi dipakai). Baris manual bisa diubah/dihapus dan tidak tersentuh saat "Catat ke pengeluaran" di menu Gaji; hanya baris otomatis menu Gaji yang terkunci.',
             ],
         ],
         [

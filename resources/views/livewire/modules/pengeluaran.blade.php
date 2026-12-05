@@ -27,12 +27,12 @@
                         <div class="min-w-0 flex-1">
                             <p class="font-medium">{{ $e->description ?: $e->category->name }}</p>
                             <p class="mt-0.5 text-[12px] text-muted">{{ $e->category->name }} · {{ $e->branch->shortName() }}
-                                @if ($e->category->is_system)<span class="pill ml-1 bg-indigo-soft px-2 py-0.5 text-[10px] text-indigo-ink">Otomatis</span>@endif
+                                @if ($e->isPayrollAuto())<span class="pill ml-1 bg-indigo-soft px-2 py-0.5 text-[10px] text-indigo-ink">Otomatis</span>@endif
                                 @if ($e->proof_path) · <button type="button" wire:click="downloadProof({{ $e->id }})" class="text-brand-600 hover:underline">Bukti</button>@endif
                             </p>
                         </div>
                         <p class="font-semibold">@rupiah($e->amount)</p>
-                        @unless ($e->category->is_system)
+                        @unless ($e->isPayrollAuto())
                             @if ($canEdit)<button type="button" wire:click="edit({{ $e->id }})" class="text-xs text-brand-600 hover:underline">Ubah</button>@endif
                         @endunless
                     </li>
@@ -80,7 +80,7 @@
                     <label class="label">Kategori</label>
                     <select wire:model="expense.expense_category_id" class="input">
                         <option value="">Pilih kategori</option>
-                        @foreach ($categories->where('is_system', false) as $c)<option value="{{ $c->id }}">{{ $c->name }}</option>@endforeach
+                        @foreach ($categories as $c)<option value="{{ $c->id }}">{{ $c->name }}</option>@endforeach
                     </select>
                     <x-error for="expense.expense_category_id" />
                 </div>

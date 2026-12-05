@@ -168,6 +168,14 @@ class Faq
         ],
         [
             'group' => 'Gaji & bagi hasil',
+            'q' => 'Bagaimana mencatat gaji di luar sistem (mis. bulan sebelum aplikasi dipakai)?',
+            'a' => 'Buka menu Pengeluaran › tambah, pilih kategori "Gaji dan bagi hasil", isi cabang, tanggal (boleh tanggal bulan lalu), nominal, dan keterangan (mis. "Gaji drg. Nadia Nov 2026"). Baris manual ini bisa diubah/dihapus seperti pengeluaran biasa dan tidak tersentuh saat menekan "Catat ke pengeluaran" di menu Gaji, karena tombol itu hanya mengganti baris otomatisnya sendiri (berlabel "Otomatis"). Hati-hati dobel: bila gaji suatu bulan sudah diinput manual, jangan tekan "Catat ke pengeluaran" untuk bulan yang sama. Keterangan manual tidak boleh diawali "[GJI".',
+            'where' => 'Pengeluaran',
+            'roles' => 'Owner',
+            'tags' => 'gaji manual luar sistem bulan lalu pengeluaran input gaji dokter asisten lama',
+        ],
+        [
+            'group' => 'Gaji & bagi hasil',
             'q' => 'Bagaimana mencetak slip gaji?',
             'a' => 'Owner: buka Gaji & bagi hasil, pilih bulan, lalu tekan link "PDF" di baris dokter (tab Dokter) atau karyawan (tab Karyawan). Cetak atau simpan PDF-nya, lalu kirimkan ke dokter/karyawan (dicetak atau lewat WA). Slip memuat riwayat per tindakan: tanggal, cabang, pasien (nama & No. RM), tindakan, dan pembagiannya — untuk dokter: kotor, diskon, modal + bahan, tarif %, fee dokter, dan bagian klinik; untuk asisten: dokter, harga setelah diskon, aturan (% atau nominal), dan fee asisten. Riwayat yang sama bisa dilihat langsung dengan klik baris dokter/asisten › "Riwayat per tindakan". Slip gaji hanya bisa dibuka Owner; dokter dan karyawan tidak melihat slip di aplikasi, jadi minta slip ke Owner.',
             'where' => 'Gaji & bagi hasil',

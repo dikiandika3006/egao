@@ -23,4 +23,13 @@ class Expense extends Model
     {
         return $this->belongsTo(ExpenseCategory::class, 'expense_category_id');
     }
+
+    /**
+     * Baris otomatis dari tombol "Catat ke pengeluaran" menu Gaji (keterangan "[GJI yyyy-mm] …"): diganti tiap
+     * posting ulang, jadi tidak boleh diubah/dihapus manual. Baris manual di kategori gaji tetap bebas diubah.
+     */
+    public function isPayrollAuto(): bool
+    {
+        return (bool) $this->category?->is_system && str_starts_with((string) $this->description, '[GJI ');
+    }
 }

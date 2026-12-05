@@ -107,6 +107,27 @@
                                                         @endforeach
                                                     </tbody>
                                                 </table>
+                                                <details class="mt-3">
+                                                    <summary class="cursor-pointer text-xs font-semibold text-brand-600 uppercase">Riwayat per tindakan ({{ $row['lines']->count() }})</summary>
+                                                    <div class="mt-2 overflow-x-auto">
+                                                        <table class="w-full min-w-[560px] text-[13px]">
+                                                            <thead class="text-[10px] text-muted uppercase"><tr><th class="py-1.5 text-left">Tanggal</th><th class="text-left">Pasien</th><th class="text-left">Tindakan</th><th class="text-right">Stl. diskon</th><th class="text-right">Tarif</th><th class="text-right">Fee dokter</th><th class="text-right">Klinik</th></tr></thead>
+                                                            <tbody>
+                                                                @foreach ($row['lines'] as $l)
+                                                                    <tr class="border-t border-line/60">
+                                                                        <td class="py-1 whitespace-nowrap">{{ $l['date']->translatedFormat('d M') }} <span class="text-[11px] text-muted">{{ $branches->get($l['branch_id'])?->shortName() }}</span></td>
+                                                                        <td>{{ $l['patient'] }}@if ($l['rm'])<span class="block text-[11px] text-muted">{{ $l['rm'] }}</span>@endif</td>
+                                                                        <td>{{ $l['name'] }}{{ $l['quantity'] > 1 ? ' ×'.$l['quantity'] : '' }}</td>
+                                                                        <td class="text-right">@rupiah($l['net'])</td>
+                                                                        <td class="text-right">{{ $pct($l['percent']) }}%</td>
+                                                                        <td class="text-right">@if ($l['sitting']) UD @else @rupiah($l['share']) @endif</td>
+                                                                        <td class="text-right text-muted">@rupiah($l['net'] - $l['share'])</td>
+                                                                    </tr>
+                                                                @endforeach
+                                                            </tbody>
+                                                        </table>
+                                                    </div>
+                                                </details>
                                             @endif
                                             @if ($row['shifts']->isNotEmpty())
                                                 <p class="mt-3 text-xs font-semibold text-muted uppercase">Shift hadir</p>
@@ -149,6 +170,12 @@
             @if ($canEdit)<button type="button" wire:click="newEmployee" class="btn-soft">+ Tambah karyawan</button>@endif
         </div>
 
+        @if ($missingHourlyRate)
+            <p class="mt-4 rounded-xl bg-amber-soft px-4 py-2.5 text-xs text-amber-ink">
+                <b>Upah per jam asisten belum diisi.</b> Mulai bulan ini gaji asisten dihitung per jam; isi tarif per asisten lewat "Ubah", atau tarif umum di Pengaturan › Gaji & bagi hasil.
+            </p>
+        @endif
+
         <section class="card mt-6 overflow-x-auto">
             <table class="w-full min-w-[880px] text-left text-sm">
                 <thead class="bg-canvas/70 text-[10px] font-medium text-muted uppercase">
@@ -173,7 +200,9 @@
                             </td>
                             <td class="text-[13px]">{{ $e->primaryBranch?->shortName() ?? '—' }}</td>
                             <td class="text-right">@rupiah($row['base'] + $row['ud'])
-                                @if (! empty($row['from_attendance']))
+                                @if (($row['pay_mode'] ?? '') === 'jam')
+                                    <span class="block text-[11px] text-muted">{{ $pct($row['paid_hours']) }} jam × @rupiah($row['hourly_rate'])</span>
+                                @elseif (! empty($row['from_attendance']))
                                     <span class="block text-[11px] text-muted">{{ $row['shift_morning'] }} pagi · {{ $row['shift_evening'] }} sore</span>
                                 @elseif ($row['hours'] > 0)<span class="block text-[11px] text-muted">{{ $pct($row['hours']) }} jam</span>@endif
                             </td>
@@ -196,8 +225,34 @@
                                             @if ($row['role'] === 'asisten')
                                                 <p class="text-[13px]">{{ $row['assisted_count'] }} tindakan didampingi (@rupiah($row['assisted']) setelah diskon) → fee asisten <b class="text-brand-600">@rupiah($row['assistant_share'])</b>
                                                     <span class="block text-[11px] text-muted">{{ $pct($row['assistant_percent']) }}% per tindakan, kecuali tindakan bernominal tetap (mis. pasang behel/gigi palsu). Asisten pendamping dipilih di Kasir.</span></p>
+                                                @if ($row['lines']->isNotEmpty())
+                                                    <details>
+                                                        <summary class="cursor-pointer text-xs font-semibold text-brand-600 uppercase">Riwayat per tindakan ({{ $row['lines']->count() }})</summary>
+                                                        <div class="mt-2 overflow-x-auto">
+                                                            <table class="w-full min-w-[480px] text-[13px]">
+                                                                <thead class="text-[10px] text-muted uppercase"><tr><th class="py-1.5 text-left">Tanggal</th><th class="text-left">Pasien</th><th class="text-left">Tindakan · dokter</th><th class="text-right">Stl. diskon</th><th class="text-right">Fee</th></tr></thead>
+                                                                <tbody>
+                                                                    @foreach ($row['lines'] as $l)
+                                                                        <tr class="border-t border-line/60">
+                                                                            <td class="py-1 whitespace-nowrap">{{ $l['date']->translatedFormat('d M') }}</td>
+                                                                            <td>{{ $l['patient'] }}@if ($l['rm'])<span class="block text-[11px] text-muted">{{ $l['rm'] }}</span>@endif</td>
+                                                                            <td>{{ $l['name'] }}{{ $l['quantity'] > 1 ? ' ×'.$l['quantity'] : '' }}<span class="block text-[11px] text-muted">{{ $l['doctor'] ?? '—' }}</span></td>
+                                                                            <td class="text-right">@rupiah($l['base'])</td>
+                                                                            <td class="text-right">@rupiah($l['fee'])<span class="block text-[11px] text-muted">{{ $l['rule'] === 'nominal' ? 'nominal' : $pct($l['percent']).'%' }}</span></td>
+                                                                        </tr>
+                                                                    @endforeach
+                                                                </tbody>
+                                                            </table>
+                                                        </div>
+                                                    </details>
+                                                @endif
                                             @endif
-                                            @if (! empty($row['from_attendance']))
+                                            @if (($row['pay_mode'] ?? '') === 'jam')
+                                                <p class="text-[13px]">Upah per jam dari absensi: {{ $pct($row['paid_hours']) }} jam × @rupiah($row['hourly_rate']) = <b class="text-brand-600">@rupiah($row['ud'])</b>
+                                                    <span class="block text-[11px] text-muted">Jam per shift = pulang − masuk − lembur, dibulatkan turun per {{ \App\Support\Settings::HOUR_ROUNDING_OPTIONS[\App\Support\Settings::hourRounding()] }}. Lembur {{ $pct($row['overtime_hours']) }} jam dibayar terpisah.
+                                                        @if ($row['estimated_count'] > 0)<b class="text-amber-ink">{{ $row['estimated_count'] }} shift memakai jam jadwal (absen tanpa jam masuk/pulang).</b>@endif
+                                                        Lihat rincian di Kontrol absen, koreksi di menu Absensi.</span></p>
+                                            @elseif (! empty($row['from_attendance']))
                                                 <p class="text-[13px]">Upah shift dari absensi: {{ $row['shift_morning'] }} × pagi @rupiah($row['rate_morning']) + {{ $row['shift_evening'] }} × sore @rupiah($row['rate_evening']) = <b class="text-brand-600">@rupiah($row['ud'])</b>
                                                     <span class="block text-[11px] text-muted">Jam kerja {{ $pct($row['hours']) }} jam, lembur {{ $pct($row['overtime_hours']) }} jam (dari absen pulang). Koreksi di menu Absensi.</span></p>
                                             @else
@@ -271,7 +326,12 @@
                             <x-money model="employee.evening_shift_rate" placeholder="Ikut global" />
                             @error('employee.evening_shift_rate') <p class="mt-1 text-xs text-rose-ink">{{ $message }}</p> @enderror
                         </div>
-                        <p class="col-span-2 text-[11px] text-muted">Kosong = ikut upah shift di Pengaturan → Gaji & bagi hasil.</p>
+                        <div class="col-span-2">
+                            <label class="label">Upah per jam <span class="font-normal text-muted">(dipakai mulai {{ \Carbon\Carbon::parse(\App\Support\Settings::get('assistant_hourly_from').'-01')->translatedFormat('F Y') }})</span></label>
+                            <x-money model="employee.hourly_rate" placeholder="Ikut tarif umum" />
+                            @error('employee.hourly_rate') <p class="mt-1 text-xs text-rose-ink">{{ $message }}</p> @enderror
+                        </div>
+                        <p class="col-span-2 text-[11px] text-muted">Kosong = ikut tarif di Pengaturan → Gaji & bagi hasil. Upah shift hanya untuk bulan sebelum gaji per jam berlaku.</p>
                     </div>
                     <label class="flex items-center gap-2 text-sm">
                         <input type="checkbox" wire:model="employee.is_active" class="size-4 accent-brand-600"> Aktif

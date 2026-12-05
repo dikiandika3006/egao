@@ -11,7 +11,7 @@ class Employee extends Model
 {
     public const POSITIONS = ['Admin', 'Perawat', 'Asisten dokter', 'Kebersihan', 'Lainnya'];
 
-    protected $fillable = ['clinic_id', 'user_id', 'primary_branch_id', 'name', 'position', 'base_salary', 'morning_shift_rate', 'evening_shift_rate', 'joined_at', 'is_active'];
+    protected $fillable = ['clinic_id', 'user_id', 'primary_branch_id', 'name', 'position', 'base_salary', 'morning_shift_rate', 'evening_shift_rate', 'hourly_rate', 'joined_at', 'is_active'];
 
     protected function casts(): array
     {
@@ -20,6 +20,7 @@ class Employee extends Model
             'is_active' => 'boolean',
             'morning_shift_rate' => 'integer',
             'evening_shift_rate' => 'integer',
+            'hourly_rate' => 'integer',
         ];
     }
 

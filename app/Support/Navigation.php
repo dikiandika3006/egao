@@ -67,6 +67,12 @@ class Navigation
                 'subtitle' => 'Absen masuk & pulang per shift dari lokasi klinik. Dasar uang duduk dokter, upah shift & lembur asisten.',
                 'breadcrumb' => ['Operasional', 'Absensi'], 'requirements' => 'Permintaan klien: absensi berbasis lokasi',
             ],
+            'kontrol-absen' => [
+                'group' => 'klinik', 'number' => null, 'label' => 'Kontrol absen', 'route' => 'kontrol-absen', 'path' => '/kontrol-absen',
+                'roles' => [Role::Owner], 'title' => 'Kontrol absen harian',
+                'subtitle' => 'Jadwal dokter & asisten vs absen per shift: terlambat, tidak hadir, belum clock out, dan upah per jam asisten.',
+                'breadcrumb' => ['Operasional', 'Kontrol absen'], 'requirements' => 'Permintaan Owner 4 Des 2026: kontrol absen harian & gaji asisten per jam',
+            ],
             'dokter' => [
                 'group' => 'master', 'number' => '07', 'label' => 'Data dokter', 'route' => 'dokter', 'path' => '/dokter',
                 'roles' => [Role::Owner], 'title' => 'Data dokter',

@@ -51,17 +51,43 @@
         <p class="muted">Belum ada tindakan pada periode ini.</p>
     @else
         <table class="lines">
-            <tr><th>Tanggal</th><th>Cabang</th><th>Tindakan</th><th class="r">Kotor</th><th class="r">Diskon</th><th class="r">Modal + bahan</th><th class="r">Tarif</th><th class="r">Fee</th></tr>
+            <tr><th>Tanggal</th><th>Cabang</th><th>Pasien</th><th>Tindakan</th><th class="r">Kotor</th><th class="r">Diskon</th><th class="r">Modal + bahan</th><th class="r">Tarif</th><th class="r">Fee dokter</th><th class="r">Klinik</th></tr>
             @foreach ($row['lines'] as $l)
                 <tr>
                     <td>{{ $l['date']?->format('d/m') }}{{ $l['shift'] ? ' S'.$l['shift'] : '' }}</td>
                     <td>{{ $branches->get($l['branch_id'])?->shortName() }}</td>
+                    <td>{{ $l['patient'] }}@if ($l['rm'])<br><span class="muted">{{ $l['rm'] }}</span>@endif</td>
                     <td>{{ $l['name'] }}{{ $l['quantity'] > 1 ? ' ×'.$l['quantity'] : '' }}@if ($l['carry'] > 0)<br><span class="muted">+ tahap awal (cetak/DP) {{ Format::rupiah($l['carry']) }}</span>@endif</td>
                     <td class="r">{{ Format::rupiah($l['gross']) }}</td>
                     <td class="r">{{ $l['discount'] ? '−'.Format::rupiah($l['discount']) : '—' }}</td>
                     <td class="r">{{ $l['cost'] ? '−'.Format::rupiah($l['cost']) : '—' }}</td>
                     <td class="r">{{ $pct($l['percent']) }}%</td>
                     <td class="r">{{ $l['sitting'] ? 'UD' : Format::rupiah($l['share']) }}</td>
+                    <td class="r">{{ Format::rupiah($l['net'] - $l['share']) }}</td>
+                </tr>
+            @endforeach
+        </table>
+        <p class="muted">Klinik = harga setelah diskon − fee dokter (belum dikurangi modal, bahan, lab, dan fee asisten). UD = shift uang duduk, fee tindakan 0.</p>
+    @endif
+@endif
+
+@if (! $isDoctor && $row['role'] === 'asisten')
+    <div class="sec">Rincian tindakan didampingi (lintas cabang)</div>
+    @if ($row['lines']->isEmpty())
+        <p class="muted">Belum ada tindakan yang didampingi pada periode ini.</p>
+    @else
+        <table class="lines">
+            <tr><th>Tanggal</th><th>Cabang</th><th>Pasien</th><th>Tindakan</th><th>Dokter</th><th class="r">Harga stl. diskon</th><th class="r">Aturan</th><th class="r">Fee asisten</th></tr>
+            @foreach ($row['lines'] as $l)
+                <tr>
+                    <td>{{ $l['date']->format('d/m') }}</td>
+                    <td>{{ $branches->get($l['branch_id'])?->shortName() }}</td>
+                    <td>{{ $l['patient'] }}@if ($l['rm'])<br><span class="muted">{{ $l['rm'] }}</span>@endif</td>
+                    <td>{{ $l['name'] }}{{ $l['quantity'] > 1 ? ' ×'.$l['quantity'] : '' }}</td>
+                    <td>{{ $l['doctor'] ?? '—' }}</td>
+                    <td class="r">{{ Format::rupiah($l['base']) }}</td>
+                    <td class="r">{{ $l['rule'] === 'nominal' ? 'Nominal' : $pct($l['percent']).'%' }}</td>
+                    <td class="r">{{ Format::rupiah($l['fee']) }}</td>
                 </tr>
             @endforeach
         </table>
@@ -81,7 +107,9 @@
     @if (($row['sitting'] ?? 0) > 0)
         <tr><td>Uang duduk ({{ $row['sitting_shifts'] }} shift, kotor di bawah ambang)</td><td class="r">{{ Format::rupiah($row['sitting']) }}</td></tr>
     @endif
-    @if (! empty($row['from_attendance']))
+    @if (($row['pay_mode'] ?? '') === 'jam')
+        <tr><td>Upah per jam ({{ $pct($row['paid_hours']) }} jam × {{ Format::rupiah($row['hourly_rate']) }})</td><td class="r">{{ Format::rupiah($row['ud']) }}</td></tr>
+    @elseif (! empty($row['from_attendance']))
         @if ($row['shift_morning'] > 0)
             <tr><td>Upah shift pagi ({{ $row['shift_morning'] }} × {{ Format::rupiah($row['rate_morning']) }})</td><td class="r">{{ Format::rupiah($row['shift_morning'] * $row['rate_morning']) }}</td></tr>
         @endif

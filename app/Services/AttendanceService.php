@@ -16,6 +16,7 @@ use App\Support\Settings;
 use Carbon\Carbon;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -267,14 +268,61 @@ class AttendanceService
     /** Akhir jadwal rutin asisten yang jatuh di shift itu (null = tidak ada jadwal). */
     private function scheduledEnd(Employee $employee, Branch $branch, CarbonInterface $date, int $shift): ?string
     {
-        $windows = $this->windows($branch, $date);
-        $sessions = EmployeeSchedule::where('employee_id', $employee->id)->where('branch_id', $branch->id)->get()
-            ->filter(fn (EmployeeSchedule $s) => $s->appliesOn($date))->sortBy('starts_at')->values();
-        $boundary = $windows[2][0] ?? Payroll::DEFAULT_SHIFT_BOUNDARY;
+        return $this->assistantSession($employee, $branch, $date, $shift)[1] ?? null;
+    }
 
-        $match = $sessions->filter(fn ($s) => $shift === 1 ? substr($s->starts_at, 0, 5) < $boundary : substr($s->starts_at, 0, 5) >= $boundary)->last();
+    /**
+     * Jadwal rutin asisten di cabang & shift itu: [mulai H:i, selesai H:i] (null = tidak ada jadwal).
+     * Shift sebuah sesi ditentukan dari jam mulainya terhadap batas shift cabang.
+     *
+     * @param  Collection<int, EmployeeSchedule>|null  $schedules  jadwal asisten yang sudah dimuat (hemat query)
+     */
+    public function assistantSession(Employee $employee, Branch $branch, CarbonInterface $date, int $shift, ?Collection $schedules = null): ?array
+    {
+        $boundary = $this->shiftBoundary($branch, $date);
+        $match = ($schedules ?? EmployeeSchedule::where('employee_id', $employee->id)->get())
+            ->filter(fn (EmployeeSchedule $s) => $s->branch_id === $branch->id && $s->appliesOn($date))
+            ->filter(fn ($s) => $shift === 1 ? substr($s->starts_at, 0, 5) < $boundary : substr($s->starts_at, 0, 5) >= $boundary)
+            ->sortBy('starts_at')->values();
 
-        return $match ? substr((string) $match->ends_at, 0, 5) : null;
+        return $match->isEmpty() ? null : [substr((string) $match->first()->starts_at, 0, 5), substr((string) $match->last()->ends_at, 0, 5)];
+    }
+
+    /** Jam batas shift pagi/sore cabang pada tanggal itu. */
+    public function shiftBoundary(Branch $branch, CarbonInterface $date): string
+    {
+        return $this->windows($branch, $date)[2][0] ?? Payroll::DEFAULT_SHIFT_BOUNDARY;
+    }
+
+    /**
+     * Menit kerja asisten yang dibayar per jam untuk satu absen (shift).
+     * Mulai/selesai dari absen; yang kosong (centang Owner, lupa clock out) diisi jadwal asisten di shift itu,
+     * atau jam shift cabang bila tak berjadwal (estimated = true). Lembur dibayar terpisah, jadi dikurangkan,
+     * lalu dibulatkan turun ke kelipatan Settings::hourRounding().
+     *
+     * @return array{minutes:int, raw:int, estimated:bool, start:?string, end:?string}
+     */
+    public function assistantPaidMinutes(EmployeeShiftAttendance $a, ?Collection $schedules = null): array
+    {
+        $date = Carbon::parse($a->date)->startOfDay();
+        $plan = null;
+        if (! $a->check_in_at || ! $a->check_out_at) {
+            $plan = $this->assistantSession($a->employee, $a->branch, $date, (int) $a->shift, $schedules)
+                ?? ($this->windows($a->branch, $date)[(int) $a->shift] ?? null);
+        }
+
+        $start = $a->check_in_at?->copy() ?? ($plan ? $date->copy()->setTimeFromTimeString($plan[0]) : null);
+        $end = $a->check_out_at?->copy() ?? ($plan ? $date->copy()->setTimeFromTimeString($plan[1]) : null);
+        $estimated = (! $a->check_in_at || ! $a->check_out_at);
+
+        if (! $start || ! $end || $end->lte($start)) {
+            return ['minutes' => 0, 'raw' => 0, 'estimated' => $estimated, 'start' => $start?->format('H:i'), 'end' => $end?->format('H:i')];
+        }
+
+        $raw = max(0, (int) $start->diffInMinutes($end) - (int) ($a->overtime_minutes ?? 0));
+        $step = Settings::hourRounding();
+
+        return ['minutes' => intdiv($raw, $step) * $step, 'raw' => $raw, 'estimated' => $estimated, 'start' => $start->format('H:i'), 'end' => $end->format('H:i')];
     }
 
     public function label(int $shift): string

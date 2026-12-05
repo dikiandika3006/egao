@@ -50,6 +50,6 @@ class PayslipController extends Controller
             'month' => $month,
             'clinic' => $user->clinic,
             'branches' => Branch::where('clinic_id', $clinicId)->get()->keyBy('id'),
-        ])->setPaper('a5')->stream($name);
+        ])->setPaper('a4')->stream($name);
     }
 }

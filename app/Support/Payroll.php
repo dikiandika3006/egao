@@ -7,6 +7,7 @@ use App\Models\DoctorProcedureShare;
 use App\Models\DoctorSchedule;
 use App\Models\DoctorShiftAttendance;
 use App\Models\Employee;
+use App\Models\EmployeeSchedule;
 use App\Models\EmployeeShiftAttendance;
 use App\Models\Invoice;
 use App\Models\InvoiceItem;
@@ -14,6 +15,7 @@ use App\Models\LabOrder;
 use App\Models\PayrollAdjustment;
 use App\Models\PayrollHour;
 use App\Models\Procedure;
+use App\Services\AttendanceService;
 use Carbon\Carbon;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
@@ -40,6 +42,10 @@ use Illuminate\Support\Collection;
  *           Upah shift (24 Nov 2026): tiap shift hadir (absen lokasi / centang Jadwal) × tarif pagi/sore asisten itu
  *           (kosong = tarif global). Lembur = menit lembur dari absen pulang. Bulan tanpa data kehadiran memakai cara
  *           lama: jam hadir × UD per jam dan jam lembur yang diisi manual di Gaji (agar tidak terhitung ganda).
+ *           Upah per jam (Owner 4 Des 2026, mulai bulan Settings 'assistant_hourly_from' = Desember 2026): menggantikan
+ *           upah shift. Tiap absen: (pulang − masuk − menit lembur), dibulatkan turun ke kelipatan 'assistant_hour_rounding'
+ *           (bawaan 30 menit), × tarif per jam asisten itu (kosong = tarif umum). Jam yang kosong (centang Owner / lupa
+ *           clock out) diisi jadwal asisten di shift itu (perkiraan). Lembur tetap terpisah × tarif lembur.
  * Admin   = gaji pokok + lembur + bonus/THR − potongan (semua jabatan selain asisten).
  */
 class Payroll
@@ -109,8 +115,10 @@ class Payroll
             ->whereNotNull('procedure_id')
             ->whereHas('invoice', fn ($q) => static::countedInvoices($q, $start, $end))
             ->with([
-                'invoice:id,visit_id,branch_id,patient_id,subtotal,discount',
+                'invoice:id,visit_id,branch_id,patient_id,buyer_name,subtotal,discount',
                 'invoice.visit:id,patient_id,visit_date,examined_at,called_at,created_at',
+                'invoice.visit.patient:id,name,medical_record_number',
+                'invoice.patient:id,name,medical_record_number',
                 'procedure:id,share_percent,cost_amount,fee_from_procedure_id,fee_minus_lab',
             ])
             ->get();
@@ -161,6 +169,9 @@ class Payroll
                     return [
                         'name' => $i->name,
                         'branch_id' => $i->invoice->branch_id,
+                        'patient' => $i->invoice->payerName(),
+                        'rm' => $i->invoice->payerPatient()?->medical_record_number,
+                        'net' => $net,
                         'date' => $at,
                         'quantity' => (int) $i->quantity,
                         'gross' => (int) $i->amount,
@@ -327,8 +338,15 @@ class Payroll
             ->whereNotNull('procedure_id')
             ->whereHas('invoice', fn ($q) => static::countedInvoices($q, $start, $end)
                 ->whereHas('visit', fn ($v) => $v->where(fn ($v) => $v->whereNotNull('assistant_id')->orWhereNotNull('assistant2_id'))))
-            ->with('invoice:id,visit_id,branch_id,subtotal,discount', 'invoice.visit:id,assistant_id,assistant2_id', 'procedure:id,assistant_fee_amount')
-            ->get(['id', 'invoice_id', 'procedure_id', 'quantity', 'amount'])
+            ->with([
+                'invoice:id,visit_id,branch_id,patient_id,buyer_name,subtotal,discount',
+                'invoice.visit:id,patient_id,assistant_id,assistant2_id,visit_date,examined_at,called_at,created_at',
+                'invoice.visit.patient:id,name,medical_record_number',
+                'invoice.patient:id,name,medical_record_number',
+                'procedure:id,assistant_fee_amount',
+                'doctor:id,name',
+            ])
+            ->get(['id', 'invoice_id', 'procedure_id', 'doctor_id', 'name', 'quantity', 'amount'])
             ->flatMap(fn (InvoiceItem $i) => collect([$i->invoice->visit->assistant_id, $i->invoice->visit->assistant2_id])
                 ->filter()->unique()->map(fn ($employeeId) => ['employee_id' => $employeeId, 'item' => $i]))
             ->groupBy('employee_id')
@@ -337,8 +355,16 @@ class Payroll
         $attendances = EmployeeShiftAttendance::query()
             ->whereBetween('date', [$start->toDateString(), $end->toDateString()])
             ->whereHas('employee', fn ($q) => $q->where('clinic_id', $clinicId))
+            ->with('employee', 'branch')
             ->get()
             ->groupBy('employee_id');
+
+        // Mulai Settings 'assistant_hourly_from': upah asisten = jam dibayar × tarif per jam (bukan per shift).
+        $hourlyMode = Settings::assistantHourly($start);
+        $service = app(AttendanceService::class);
+        $schedules = $hourlyMode
+            ? EmployeeSchedule::whereIn('employee_id', $attendances->keys())->get()->groupBy('employee_id')
+            : collect();
 
         return Employee::query()
             ->where('clinic_id', $clinicId)
@@ -349,7 +375,7 @@ class Payroll
             ->with('primaryBranch')
             ->orderBy('name')
             ->get()
-            ->map(function (Employee $e) use ($adjustments, $hours, $rates, $assisted, $attendances) {
+            ->map(function (Employee $e) use ($adjustments, $hours, $rates, $assisted, $attendances, $hourlyMode, $service, $schedules) {
                 $role = static::employeeRole($e);
                 $rate = $rates[$role];
                 $h = $hours->get($e->id);
@@ -381,9 +407,34 @@ class Payroll
                 [$bonus, $deduction] = static::sumAdjustments($adj);
                 $base = (int) $e->base_salary;
                 $shiftPay = $morning * $rateMorning + $evening * $rateEvening;
-                $ud = $fromAttendance ? $shiftPay : (int) round($workHours * $rate['hourly']);
+                $hourlyRate = $role === self::ROLE_ASSISTANT ? ($e->hourly_rate ?? $rate['hourly']) : 0;
+                $payMode = $fromAttendance ? ($hourlyMode ? 'jam' : 'shift') : 'manual';
+                $paidHours = 0.0;
+                $estimated = 0;
+                if ($payMode === 'jam') {
+                    $paid = $present->map(fn (EmployeeShiftAttendance $a) => $service->assistantPaidMinutes($a, $schedules->get($e->id) ?? collect()));
+                    $paidHours = round($paid->sum('minutes') / 60, 2);
+                    $estimated = $paid->where('estimated', true)->count();
+                    $ud = (int) round($paid->sum('minutes') * $hourlyRate / 60);
+                } else {
+                    $ud = $fromAttendance ? $shiftPay : (int) round($workHours * ($role === self::ROLE_ASSISTANT ? $hourlyRate : $rate['hourly']));
+                }
                 $overtime = (int) round($overtimeHours * $rate['overtime']);
                 $assistantShare = (int) array_sum($assistantBranches);
+                // Riwayat per tindakan untuk slip & rincian Gaji (pasien, tindakan, dasar, aturan, fee).
+                $lines = $items->map(fn (InvoiceItem $i) => [
+                    'date' => static::performedAt($i),
+                    'branch_id' => $i->invoice->branch_id,
+                    'patient' => $i->invoice->payerName(),
+                    'rm' => $i->invoice->payerPatient()?->medical_record_number,
+                    'name' => $i->name,
+                    'quantity' => (int) $i->quantity,
+                    'doctor' => $i->doctor?->name,
+                    'base' => static::netAmount($i),
+                    'rule' => $i->procedure?->assistant_fee_amount !== null ? 'nominal' : 'persen',
+                    'percent' => $rate['percent'],
+                    'fee' => $feeOf($i),
+                ])->sortBy('date')->values();
 
                 return [
                     'employee' => $e,
@@ -396,6 +447,10 @@ class Payroll
                     'shift_evening' => $evening,
                     'rate_morning' => $rateMorning,
                     'rate_evening' => $rateEvening,
+                    'pay_mode' => $payMode,
+                    'hourly_rate' => $hourlyRate,
+                    'paid_hours' => $paidHours,
+                    'estimated_count' => $estimated,
                     'overtime_hours' => $overtimeHours,
                     'overtime' => $overtime,
                     'assisted' => (int) $items->sum(fn ($i) => static::netAmount($i)),
@@ -403,6 +458,7 @@ class Payroll
                     'assistant_percent' => $rate['percent'],
                     'assistant_share' => $assistantShare,
                     'assistant_branches' => $assistantBranches,
+                    'lines' => $lines,
                     'bonus' => $bonus,
                     'deduction' => $deduction,
                     'adjustments' => $adj->values(),

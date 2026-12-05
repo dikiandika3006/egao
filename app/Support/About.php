@@ -80,7 +80,8 @@ class About
                 'Satu dokter hanya boleh berada di satu lokasi pada jam yang sama; jadwal bentrok ditolak.',
                 'Pindah cabang sementara dan libur berlaku per tanggal dan tidak mengubah jadwal rutin.',
                 'Tukar jadwal dua dokter (seret sel) hanya untuk satu tanggal, hari ini atau ke depan; janji temu boleh ikut ditukar.',
-                'Absensi lokasi: satu tombol Check in → Clock out; cabang = cabang terdekat dalam radius (bawaan 25 m), shift dari jam kerja cabang, akurasi GPS ≤ batas setting (bawaan 50 m). Mode uji melewati cek lokasi & jam dan ditandai "Uji". Absen dokter = tanda hadir shift (uang duduk); absen asisten = upah shift & lembur per jam penuh. Koreksi hanya oleh Owner dan tercatat di audit.',
+                'Absensi lokasi: satu tombol Check in → Clock out; cabang = cabang terdekat dalam radius (bawaan 25 m), shift dari jam kerja cabang, akurasi GPS ≤ batas setting (bawaan 50 m). Mode uji melewati cek lokasi & jam dan ditandai "Uji". Absen dokter = tanda hadir shift (uang duduk); absen asisten = upah per jam (mulai Desember 2026; sebelumnya upah shift) & lembur per jam penuh. Koreksi hanya oleh Owner dan tercatat di audit.',
+                'Upah asisten per jam: tiap absen (pulang − masuk − lembur) dibulatkan turun ke kelipatan setting (bawaan 30 menit) × upah per jam asisten (kosong = tarif umum). Absen tanpa jam masuk/pulang memakai jam jadwal dan ditandai perkiraan.',
                 'Hanya Owner dan Admin yang bisa mengubah jadwal.',
             ],
         ],
@@ -140,8 +141,17 @@ class About
 
     public const CHANGELOG = [
         [
+            'date' => '5 Desember 2026',
+            'changes' => [
+                'Impor Excel data pasien lama Cabang Malang (perintah egao:sql-rekam-excel --branch=MLG): No. RM Malang tetap berformat 2A-001 sesuai berkas fisik, tempat & tanggal lahir ikut diisi, pasien diberi penanda Cabang Malang. Pasien yang sudah ada (nama mirip + telp/NIK/tanggal lahir sama) dipakai apa adanya, hanya dilengkapi data kosongnya; pasien 2A-xxx yang diinput manual dengan nomor bergeser disamakan ke No. RM Excel dan dipindah ke Cabang Malang. Semua pasien di Excel dianggap pasien lama (tanpa biaya pendaftaran). Pencarian No. RM menerima "2a-1" → 2A-001.',
+                'Slip gaji (khusus Owner) kini memuat riwayat per tindakan: pasien (nama & No. RM), tindakan, dan pembagian fee. Slip dokter menambah kolom Pasien dan Klinik (harga setelah diskon − fee dokter); slip asisten kini merinci tiap tindakan yang didampingi (dokter, dasar, aturan %/nominal, fee). Kertas slip menjadi A4. Di Gaji & bagi hasil, klik baris › "Riwayat per tindakan".',
+            ],
+        ],
+        [
             'date' => '4 Desember 2026',
             'changes' => [
+                'Menu baru "Kontrol absen" (grup Operasional, Owner): per tanggal, cabang, dan shift tampil dokter & asisten yang terjadwal dibanding absennya — hadir, terlambat (menit), masih bekerja, belum clock out, belum datang, tidak hadir, dan absen di luar jadwal — plus jam dibayar & perkiraan upah per jam asisten, serta rekap upah asisten bulan berjalan.',
+                'Gaji asisten kini per jam mulai Desember 2026 (bulan sebelumnya tetap upah per shift): jam pulang − masuk − lembur, dibulatkan turun ke 30 menit (bisa diubah di Tarif gaji & bagi hasil), × upah per jam per asisten (Gaji › Karyawan) atau tarif umum. Absen tanpa jam memakai jam jadwal (perkiraan). Lembur tetap terpisah. Slip gaji ikut menampilkan "Upah per jam".',
                 'Menu baru "Laporan analisa" (grup Manajemen, Owner) berisi grafik: pemasukan per minggu/bulan/tahun model grafik saham (garis Total + tiap cabang saat Semua cabang, sentuh/hover untuk angka), 10 tindakan dengan pemasukan terbesar, pemasukan vs pengeluaran dengan laba kas, komposisi metode pembayaran, pemasukan tindakan per dokter, dan rata-rata pemasukan per kunjungan. Rentang tanggal bebas (maks. 5 tahun) dengan perbandingan ke periode sebelumnya.',
             ],
         ],

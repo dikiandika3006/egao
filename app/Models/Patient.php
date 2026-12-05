@@ -213,13 +213,14 @@ class Patient extends Model
 
     /**
      * Rapikan tulisan No. RM: "a-5", "A- 021", "Q_003", "E -64" → "A-005", "A-021", "Q-003", "E-064".
+     * Awalan angka cabang ikut dipertahankan (pasien lama Malang): "2e -1" → "2E-001".
      * Format lain (mis. "MR000003") cukup di-trim dan dijadikan huruf besar.
      */
     public static function normalizeRm(string $value): string
     {
         $value = strtoupper(trim($value));
 
-        if (preg_match('/^([A-Z])\s*[-_.\s]?\s*(\d+)$/', $value, $m)) {
+        if (preg_match('/^(\d?[A-Z])\s*[-_.\s]?\s*(\d+)$/', $value, $m)) {
             return $m[1].'-'.str_pad(ltrim($m[2], '0') ?: '0', 3, '0', STR_PAD_LEFT);
         }
 

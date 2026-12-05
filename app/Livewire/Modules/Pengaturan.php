@@ -173,7 +173,8 @@ class Pengaturan extends Component
             // Komponen gaji per peran: dokter, asisten, admin.
             'roles' => collect(Settings::PAYROLL_AMOUNT_KEYS)->mapWithKeys(fn ($k) => [$k => Settings::int($k) ?: null])->all()
                 + ['assistant_share_percent' => static::pct(Settings::float('assistant_share_percent')),
-                    'default_margin_percent' => static::pct(Settings::float('default_margin_percent'))],
+                    'default_margin_percent' => static::pct(Settings::float('default_margin_percent')),
+                    'assistant_hour_rounding' => (string) Settings::hourRounding()],
         ];
     }
 
@@ -195,6 +196,7 @@ class Pengaturan extends Component
             'shares.global' => ['required', 'numeric', 'between:0,100'],
             'shares.roles.assistant_share_percent' => ['nullable', 'numeric', 'between:0,100'],
             'shares.roles.default_margin_percent' => ['nullable', 'numeric', 'between:0,1000'],
+            'shares.roles.assistant_hour_rounding' => ['required', Rule::in(array_map('strval', array_keys(Settings::HOUR_ROUNDING_OPTIONS)))],
             'shares.roles.*' => ['nullable', 'numeric', 'min:0', 'max:100000000000'],
             'shares.costs.*' => ['nullable', 'integer', 'min:0', 'max:1000000000'],
             'shares.doctors.*.base_salary' => ['nullable', 'integer', 'min:0'],
@@ -213,6 +215,7 @@ class Pengaturan extends Component
             }
             Settings::set('assistant_share_percent', static::pct((float) ($this->shares['roles']['assistant_share_percent'] ?: 0)));
             Settings::set('default_margin_percent', static::pct((float) ($this->shares['roles']['default_margin_percent'] ?: 0)));
+            Settings::set('assistant_hour_rounding', (string) (int) $this->shares['roles']['assistant_hour_rounding']);
 
             $costs = Procedure::where('clinic_id', $this->clinicId())->get()->keyBy('id');
             foreach ($this->shares['costs'] ?? [] as $id => $value) {
@@ -382,8 +385,13 @@ class Pengaturan extends Component
             $log[] = trim(Artisan::output()) ?: 'Migrasi: tidak ada perubahan.';
 
             if (! file_exists(public_path('storage'))) {
-                Artisan::call('storage:link');
-                $log[] = trim(Artisan::output());
+                // Hosting bersama (mis. Hostinger) sering mematikan symlink()/exec(): lewati, jangan gagalkan pembersihan cache.
+                try {
+                    Artisan::call('storage:link');
+                    $log[] = trim(Artisan::output());
+                } catch (\Throwable $e) {
+                    $log[] = 'Lewati storage:link (tidak didukung hosting).';
+                }
             }
 
             Artisan::call('optimize:clear');

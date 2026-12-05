@@ -169,7 +169,7 @@ class Faq
         [
             'group' => 'Gaji & bagi hasil',
             'q' => 'Bagaimana mencetak slip gaji?',
-            'a' => 'Owner: buka Gaji & bagi hasil, pilih bulan, lalu tekan link "PDF" di baris dokter (tab Dokter) atau karyawan (tab Karyawan). Cetak atau simpan PDF-nya, lalu kirimkan ke dokter/karyawan (dicetak atau lewat WA). Slip gaji hanya bisa dibuka Owner; dokter dan karyawan tidak melihat slip di aplikasi, jadi minta slip ke Owner.',
+            'a' => 'Owner: buka Gaji & bagi hasil, pilih bulan, lalu tekan link "PDF" di baris dokter (tab Dokter) atau karyawan (tab Karyawan). Cetak atau simpan PDF-nya, lalu kirimkan ke dokter/karyawan (dicetak atau lewat WA). Slip memuat riwayat per tindakan: tanggal, cabang, pasien (nama & No. RM), tindakan, dan pembagiannya — untuk dokter: kotor, diskon, modal + bahan, tarif %, fee dokter, dan bagian klinik; untuk asisten: dokter, harga setelah diskon, aturan (% atau nominal), dan fee asisten. Riwayat yang sama bisa dilihat langsung dengan klik baris dokter/asisten › "Riwayat per tindakan". Slip gaji hanya bisa dibuka Owner; dokter dan karyawan tidak melihat slip di aplikasi, jadi minta slip ke Owner.',
             'where' => 'Gaji & bagi hasil',
             'roles' => 'Owner',
             'tags' => 'slip gaji pdf cetak print',
@@ -297,6 +297,14 @@ class Faq
             'where' => 'Data pasien › detail pasien',
             'roles' => 'Semua peran',
             'tags' => 'kunjungan lama riwayat excel rekam medis batu impor sql catatan',
+        ],
+        [
+            'group' => 'Pasien, antrean & janji',
+            'q' => 'Kenapa ada pasien dengan No. RM 2A-001, 2B-005, dst.?',
+            'a' => 'Itu pasien lama Cabang Malang yang diimpor dari Excel rekam medis Malang. Awalan angka 2 dipertahankan agar sama dengan berkas/kartu fisik di Malang dan tidak bentrok dengan nomor A-001 dst. milik pasien Batu. Cari cukup ketik nomornya (mis. "2a-1" atau "2A-001"). Semua pasien di Excel itu tercatat sebagai pasien lama, jadi tidak ditagih biaya pendaftaran lagi. Pasien baru yang didaftarkan lewat aplikasi tetap mendapat nomor biasa (A-xxx) di cabang mana pun.',
+            'where' => 'Data pasien',
+            'roles' => 'Semua peran',
+            'tags' => 'no rm nomor rekam medis malang 2a awalan 2 impor excel',
         ],
         [
             'group' => 'Akun & pengaturan',
@@ -728,11 +736,19 @@ class Faq
         ],
         [
             'group' => 'Gaji & bagi hasil',
-            'q' => 'Gaji asisten: upah shift, lembur, dan fee',
-            'a' => 'Asisten = gaji pokok + upah per shift hadir (bawaan Shift Pagi Rp15.000, Shift Sore Rp20.000; bisa diatur per asisten di Gaji › Karyawan, kosong = ikut Master data › Tarif gaji & bagi hasil) + lembur Rp5.000 per jam + fee 2% dari tindakan yang didampingi (atau nominal tetap untuk tindakan khusus) + bonus − potongan. Kehadiran diambil dari Absensi (absen lokasi atau centang Owner). Lembur = absen pulang yang melewati akhir jadwal asisten, dihitung per jam penuh, dan bisa dikoreksi Owner di Absensi. Bulan tanpa data absensi tetap memakai cara lama (jam hadir & jam lembur yang diisi manual di Gaji).',
+            'q' => 'Gaji asisten: upah per jam, lembur, dan fee',
+            'a' => 'Mulai Desember 2026 upah asisten dihitung PER JAM: tiap shift yang diabsen, jam kerja = jam pulang − jam masuk − jam lembur, dibulatkan turun ke kelipatan 30 menit (bisa diubah di Master data › Tarif gaji & bagi hasil: per menit / 15 menit / 30 menit / 1 jam), lalu × upah per jam asisten itu (diisi di Gaji › Karyawan › Ubah; kosong = upah per jam umum di Tarif gaji & bagi hasil). Contoh: masuk 09.00, pulang 16.40 = 7 jam 40 menit → 7,5 jam. Absen yang tidak punya jam masuk/pulang (dicentang Owner atau lupa clock out) memakai jam jadwal asisten di shift itu (atau jam shift cabang bila tidak berjadwal) dan ditandai "perkiraan" — koreksi jamnya di Absensi. Lembur tetap dibayar terpisah Rp5.000 per jam penuh. Gaji total = gaji pokok + upah per jam + lembur + fee asisten + bonus − potongan. Bulan sebelum Desember 2026 tetap memakai cara lama di bawah. Cara lama: Asisten = gaji pokok + upah per shift hadir (bawaan Shift Pagi Rp15.000, Shift Sore Rp20.000; bisa diatur per asisten di Gaji › Karyawan, kosong = ikut Master data › Tarif gaji & bagi hasil) + lembur Rp5.000 per jam + fee 2% dari tindakan yang didampingi (atau nominal tetap untuk tindakan khusus) + bonus − potongan. Kehadiran diambil dari Absensi (absen lokasi atau centang Owner). Lembur = absen pulang yang melewati akhir jadwal asisten, dihitung per jam penuh, dan bisa dikoreksi Owner di Absensi. Bulan tanpa data absensi tetap memakai cara lama (jam hadir & jam lembur yang diisi manual di Gaji).',
             'where' => 'Gaji & bagi hasil · Absensi',
             'roles' => 'Owner',
-            'tags' => 'gaji asisten upah shift pagi sore lembur 5000 fee 2% absensi',
+            'tags' => 'gaji asisten upah per jam pembulatan 30 menit shift pagi sore lembur 5000 fee 2% absensi',
+        ],
+        [
+            'group' => 'Gaji & bagi hasil',
+            'q' => 'Bagaimana memantau absen dokter & asisten hari ini?',
+            'a' => 'Buka menu "Kontrol absen" (grup Operasional, khusus Owner). Pilih tanggal (◀ ▶ atau Hari ini); cabang mengikuti pilihan cabang di atas. Per cabang dan shift (Pagi/Sore) tampil semua dokter & asisten yang terjadwal (jadwal rutin, termasuk pindah cabang/libur per tanggal) beserta jam masuk & pulangnya. Status: Hadir · Masih bekerja · Belum clock out (shift sudah lewat tapi belum pulang) · Belum waktunya · Belum datang (shift sedang berjalan) · Tidak hadir (shift lewat tanpa absen). Terlambat = jam masuk melewati jam mulai jadwal. "Di luar jadwal" = absen tanpa jadwal (mis. pengganti). Untuk asisten tampil jam yang dibayar & perkiraan upah per jam hari itu, dan di bawahnya rekap upah per jam + lembur bulan berjalan (sama dengan menu Gaji). Menu ini hanya untuk memantau; koreksi jam atau absen manual dilakukan di menu Absensi.',
+            'where' => 'Kontrol absen',
+            'roles' => 'Owner',
+            'tags' => 'kontrol absen absensi harian hadir terlambat tidak hadir bolos clock out pulang jadwal dokter asisten upah per jam',
         ],
         [
             'group' => 'Dokter & jadwal',

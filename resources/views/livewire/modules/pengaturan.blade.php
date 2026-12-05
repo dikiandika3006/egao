@@ -112,11 +112,23 @@
                                         <x-money model="shares.roles.assistant_evening_rate" placeholder="20.000" />
                                     </div>
                                 </div>
-                                <p class="text-[11px] text-muted">Per shift hadir (absen lokasi atau centang di Jadwal). Tarif khusus per asisten diisi di Gaji → Karyawan.</p>
-                                <div>
-                                    <label class="label">Uang duduk per jam <span class="font-normal text-muted">(cara lama, hanya bulan tanpa data absensi)</span></label>
-                                    <x-money model="shares.roles.assistant_hourly_rate" placeholder="0" />
+                                <p class="text-[11px] text-muted">Upah per shift hanya untuk bulan sebelum {{ \Carbon\Carbon::parse(\App\Support\Settings::get('assistant_hourly_from').'-01')->translatedFormat('F Y') }}.</p>
+                                <div class="grid grid-cols-2 gap-2">
+                                    <div>
+                                        <label class="label">Upah per jam</label>
+                                        <x-money model="shares.roles.assistant_hourly_rate" placeholder="0" />
+                                    </div>
+                                    <div>
+                                        <label class="label">Pembulatan jam</label>
+                                        <select wire:model="shares.roles.assistant_hour_rounding" class="input">
+                                            @foreach (\App\Support\Settings::HOUR_ROUNDING_OPTIONS as $m => $l)
+                                                <option value="{{ $m }}">{{ $m === 1 ? $l : 'Turun ke '.$l }}</option>
+                                            @endforeach
+                                        </select>
+                                        @error('shares.roles.assistant_hour_rounding') <p class="mt-1 text-xs text-rose-ink">{{ $message }}</p> @enderror
+                                    </div>
                                 </div>
+                                <p class="text-[11px] text-muted">Mulai {{ \Carbon\Carbon::parse(\App\Support\Settings::get('assistant_hourly_from').'-01')->translatedFormat('F Y') }} gaji asisten = jam kerja dari absensi × upah per jam (tarif khusus per asisten di Gaji → Karyawan; kosong = tarif ini). Jam tiap shift dibulatkan turun; lembur tetap dibayar terpisah.</p>
                                 <div>
                                     <label class="label">Fee dari tindakan yang didampingi</label>
                                     <div class="flex items-center gap-2">

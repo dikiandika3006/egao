@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\Payment;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
 
 /** Key-value tabel `settings` (FR-SET). Diubah Owner di Pengaturan → Aplikasi. */
@@ -27,6 +28,9 @@ class Settings
         // Upah asisten per shift hadir (tarif per asisten di data karyawan; kosong = ini).
         'assistant_morning_rate' => '15000',
         'assistant_evening_rate' => '20000',
+        // Gaji asisten per jam (Owner 4 Des 2026): berlaku mulai bulan ini; jam per absen dibulatkan turun ke kelipatan menit ini.
+        'assistant_hourly_from' => '2026-12',
+        'assistant_hour_rounding' => '30',
         'admin_overtime_rate' => '0',
         'annual_revenue_target' => '0',
         // Uang duduk dokter per shift hadir; hangus bila kotor tindakan shift itu ≥ ambang (dokter dapat % fee).
@@ -95,6 +99,25 @@ class Settings
         $methods = array_intersect_key(Payment::METHODS, array_flip($enabled));
 
         return $methods ?: ['tunai' => Payment::METHODS['tunai']];
+    }
+
+    /** Pilihan pembulatan jam kerja asisten (menit). */
+    public const HOUR_ROUNDING_OPTIONS = [1 => 'Per menit', 15 => '15 menit', 30 => '30 menit', 60 => '1 jam'];
+
+    /** Apakah upah asisten bulan itu dihitung per jam (bukan per shift). */
+    public static function assistantHourly(CarbonInterface $month): bool
+    {
+        $from = (string) static::get('assistant_hourly_from');
+
+        return $from !== '' && $month->format('Y-m') >= $from;
+    }
+
+    /** Pembulatan turun jam kerja asisten per absen, dalam menit (1 = tanpa pembulatan). */
+    public static function hourRounding(): int
+    {
+        $minutes = (int) static::get('assistant_hour_rounding');
+
+        return array_key_exists($minutes, self::HOUR_ROUNDING_OPTIONS) ? $minutes : 30;
     }
 
     public static function idleHours(): int

@@ -11,6 +11,7 @@ use PhpOffice\PhpSpreadsheet\Shared\Date as ExcelDate;
 /**
  * Menyusun SATU file SQL dari Excel rekam medis lama klinik (sheet A–Z berisi:
  * No. RM, Nama, Jenis Kelamin, NIK, Alamat, No. Telp, lalu deret tanggal kunjungan).
+ * Format Malang (5 Des 2026): No. RM "2A-001" dipertahankan, ada kolom "Tempat/Tanggal Lahir" sebelum Alamat.
  *
  * Database hanya DIBACA untuk mencocokkan pasien; perubahan baru terjadi saat SQL dijalankan.
  * SQL aman dijalankan ulang dan di server lain: setiap UPDATE/INSERT dijaga No. RM + nama,
@@ -36,6 +37,9 @@ class LegacyRekamExcelService
     /** @var array<string,true> No. RM yang sudah terpakai/terklaim */
     private array $used = [];
 
+    /** @var array<string,true> No. RM di DB yang dilepas karena pemiliknya disamakan ke nomor Excel */
+    private array $vacated = [];
+
     /**
      * @return array{sql: string, report: array<int,array<int,string>>, stats: array<string,int>}
      */
@@ -46,11 +50,12 @@ class LegacyRekamExcelService
         $report = [];
         $stats = array_fill_keys([
             'baris', 'pasien_lama', 'rm_diganti', 'pasien_baru', 'nomor_baru', 'isi_telp', 'isi_nik', 'isi_alamat',
-            'tanggal', 'tanggal_dilewati', 'nik_ditolak', 'baris_dilewati',
+            'isi_lahir', 'cabang_disamakan', 'jadi_pasien_lama', 'tanggal', 'tanggal_dilewati', 'nik_ditolak', 'baris_dilewati',
         ], 0);
+        $branchFix = [];
 
         $db = Patient::query()->where('clinic_id', $clinicId)
-            ->get(['id', 'medical_record_number', 'name', 'nik', 'phone', 'address', 'created_at'])
+            ->get(['id', 'medical_record_number', 'name', 'nik', 'phone', 'address', 'birth_place', 'birth_date', 'registration_paid', 'created_at'])
             ->each->makeVisible(['nik', 'phone']);
         $dbByRm = $db->keyBy(fn ($p) => Patient::normalizeRm($p->medical_record_number));
 
@@ -67,6 +72,10 @@ class LegacyRekamExcelService
             if ($name === '') {
                 if (trim((string) $r['rm']) !== '') {
                     $report[] = [$r['loc'], (string) $r['rm'], '', 'Dilewati', 'Nama kosong'];
+                    $stats['baris_dilewati']++;
+                } elseif ($rest = $this->leftover($r)) {
+                    // Sisa telp/tanggal tanpa identitas: tidak bisa dipasangkan ke pasien mana pun.
+                    $report[] = [$r['loc'], '', '', 'Dilewati', 'Tanpa No. RM & nama — isi: '.$rest];
                     $stats['baris_dilewati']++;
                 }
 
@@ -97,10 +106,15 @@ class LegacyRekamExcelService
                 $report[] = [$r['loc'], $rm, $name, 'Telp dilewati', 'Nomor tidak wajar: '.$r['phone']];
             }
             $genderRaw = mb_strtolower(trim((string) $r['gender']));
+            [$birthPlace, $birthDate] = $this->parseTtl($r['ttl'] ?? null, $today);
+            if ($birthDate === null && filled($r['ttl'] ?? null)) {
+                $report[] = [$r['loc'], $rm, $name, 'Catatan', 'Tanggal lahir tidak terbaca: '.trim((string) $r['ttl'])];
+            }
 
             $items[] = [
                 'loc' => $r['loc'], 'rm' => $rm, 'name' => mb_substr($name, 0, 255), 'nik' => $nik, 'phone' => $phone,
                 'address' => trim((string) $r['address']) ?: null, 'dates' => $dates,
+                'birth_place' => $birthPlace, 'birth_date' => $birthDate,
                 'gender' => str_starts_with($genderRaw, 'l') ? 'L' : 'P', 'genderMissing' => $genderRaw === '',
                 'match' => null,
             ];
@@ -137,36 +151,98 @@ class LegacyRekamExcelService
             }
         }
 
-        // Tahap 2: cocokkan sisanya ke pasien yatim, atau buat pasien baru.
+        // Tahap 2a: cocokkan sisanya ke pasien yatim (sebelum memberi nomor, agar nomor yang dilepas pasien geser diketahui).
         foreach ($items as $i => $it) {
-            $p = $it['match'];
-            $finalRm = $p ? $p->medical_record_number : null;
-            $finalName = $p ? $p->name : $it['name'];
-
-            if (! $p) {
-                $p = $orphans->first(function ($o) use ($it, $claimed, $excelRmNames) {
+            $items[$i]['found'] = null;
+            if (! $it['match']) {
+                $found = $orphans->first(function ($o) use ($it, $claimed, $excelRmNames) {
                     if (isset($claimed[$o->id])) {
                         return false;
                     }
                     $orm = Patient::normalizeRm($o->medical_record_number);
-                    $isMr = ! preg_match('/^[A-Z]-\d+$/', $orm);
+                    $isMr = ! self::isStandardRm($orm);
                     // NIK sama cukup untuk pasien MR0000xx; selain itu nama juga harus mirip (NIK di Excel bisa salah salin).
                     if ($it['nik'] && $o->nik === $it['nik'] && ($isMr || $this->similar($o->name, $it['name']))) {
+                        return true;
+                    }
+                    // Pasien yang sudah diinput manual (nomor bisa bergeser, nama disingkat): nama mirip + telp/tgl lahir sama.
+                    if ($this->similar($o->name, $it['name']) && (
+                        ($it['phone'] !== null && $this->cleanPhone($o->phone) === $it['phone'])
+                        || ($it['birth_date'] !== null && $o->birth_date?->format('Y-m-d') === $it['birth_date'])
+                    )) {
                         return true;
                     }
                     if ($this->normName($o->name) !== $this->normName($it['name'])) {
                         return false;
                     }
 
-                    // RM lama MR0000xx, atau nomor hasil geser impor Assist.id (slot RM-nya di Excel dipakai nama lain).
-                    return $isMr || isset($excelRmNames[$orm]);
+                    // RM lama MR0000xx, nomor hasil geser impor Assist.id (slot RM-nya di Excel dipakai nama lain),
+                    // atau pasien cabang lain dengan nama & telp sama (Excel Malang memakai deret No. RM sendiri).
+                    return $isMr || isset($excelRmNames[$orm])
+                        || ($it['phone'] !== null && $this->cleanPhone($o->phone) === $it['phone']);
                 });
+                if ($found) {
+                    $claimed[$found->id] = true;
+                    $items[$i]['found'] = $found;
+                }
+            }
+        }
 
-                if ($p) {
-                    $claimed[$p->id] = true;
+        // Tahap 2b: pasien deret cabang (2A-xxx) yang diinput manual dengan nomor bergeser → disamakan dengan No. RM Excel.
+        // Nomor yang dilepas dicatat lebih dulu agar pertukaran berantai (2A-032 → 2A-050, 2A-050 → 2A-047, …) tetap bisa.
+        $this->vacated = [];
+        $shiftCandidates = [];
+        foreach ($items as $i => $it) {
+            $f = $it['found'];
+            $orm = $f ? Patient::normalizeRm($f->medical_record_number) : '';
+            if ($f && $it['rm'] !== '' && $orm !== $it['rm'] && self::isBranchRm($orm) && self::isBranchRm($it['rm'])) {
+                $shiftCandidates[$i] = $orm;
+                $this->vacated[$orm] = true;
+            }
+        }
+        $shifts = [];
+        foreach ($shiftCandidates as $i => $orm) {
+            $target = $items[$i]['rm'];
+            $holder = $dbByRm[$target] ?? null;
+            if (isset($claimedRm[$target]) || ($holder && ! isset($this->vacated[$target]))) {
+                unset($this->vacated[$orm]); // nomor Excel dipakai pasien lain yang tidak bergeser: nomor server dipertahankan
+                $report[] = [$items[$i]['loc'], $target, $items[$i]['name'], 'No. RM tetap', "{$orm} dipertahankan: {$target} dipakai pasien lain"];
+
+                continue;
+            }
+            $claimedRm[$target] = true;
+            $shifts[$i] = $target;
+        }
+        $shiftTmp = [];
+        $shiftSet = [];
+        $shiftUndo = [];
+
+        // Tahap 2c: susun SQL — pasien lama dilengkapi, sisanya pasien baru.
+        foreach ($items as $i => $it) {
+            $p = $it['match'];
+            $finalRm = $p ? $p->medical_record_number : null;
+            $finalName = $p ? $p->name : $it['name'];
+
+            if (! $p) {
+                $p = $it['found'];
+
+                if ($p && isset($shifts[$i])) {
+                    $target = $shifts[$i];
+                    $tmp = '~'.$p->medical_record_number;
+                    $where = ' WHERE clinic_id = @clinic AND name = '.$this->q($p->name).' AND medical_record_number = ';
+                    $shiftTmp[] = 'UPDATE patients SET medical_record_number = '.$this->q($tmp).$where.$this->q($p->medical_record_number).';';
+                    $shiftSet[] = 'UPDATE patients SET medical_record_number = '.$this->q($target).', updated_at = NOW()'.$where.$this->q($tmp)
+                        .' AND NOT EXISTS (SELECT 1 FROM (SELECT medical_record_number FROM patients WHERE clinic_id = @clinic) x WHERE x.medical_record_number = '.$this->q($target).');';
+                    // Bila nomor tujuan ternyata terpakai, kembalikan nomor semula.
+                    $shiftUndo[] = 'UPDATE patients SET medical_record_number = '.$this->q($p->medical_record_number).$where.$this->q($tmp).';';
+                    $stats['rm_diganti']++;
+                    $report[] = [$it['loc'], $it['rm'], $it['name'], 'No. RM disamakan dengan Excel', "{$p->medical_record_number} {$p->name} → {$target}"];
+                    $finalName = $p->name;
+                    $finalRm = $target;
+                } elseif ($p) {
                     $finalName = $p->name;
                     $orm = Patient::normalizeRm($p->medical_record_number);
-                    if (! preg_match('/^[A-Z]-\d+$/', $orm) && $it['rm'] !== '') {
+                    if (! self::isStandardRm($orm) && $it['rm'] !== '') {
                         $target = $this->freeRm($it['rm'], $it['name'], $dbByRm, $claimedRm);
                         $renames[] = 'UPDATE patients SET medical_record_number = '.$this->q($target).', updated_at = NOW()'
                             .' WHERE clinic_id = @clinic AND medical_record_number = '.$this->q($p->medical_record_number)
@@ -186,13 +262,29 @@ class LegacyRekamExcelService
                 if ($this->normName($p->name) !== $this->normName($it['name'])) {
                     $report[] = [$it['loc'], $it['rm'], $it['name'], 'Ejaan beda (tidak diubah)', "Di aplikasi: {$p->name}"];
                 }
-                foreach (['phone' => 'isi_telp', 'nik' => 'isi_nik', 'address' => 'isi_alamat'] as $col => $stat) {
+                foreach (['phone' => 'isi_telp', 'nik' => 'isi_nik', 'address' => 'isi_alamat', 'birth_place' => 'isi_lahir', 'birth_date' => 'isi_lahir'] as $col => $stat) {
                     if ($it[$col] !== null && blank($p->{$col})) {
                         $fills[] = "UPDATE patients SET {$col} = ".$this->q($it[$col]).', updated_at = NOW()'
                             .' WHERE clinic_id = @clinic AND medical_record_number = '.$this->q($finalRm)
-                            .' AND name = '.$this->q($finalName)." AND ({$col} IS NULL OR {$col} = '');";
+                            .' AND name = '.$this->q($finalName)
+                            // Kolom tanggal tidak dibandingkan dengan '' (mode strict MySQL menolaknya).
+                            .($col === 'birth_date' ? " AND {$col} IS NULL;" : " AND ({$col} IS NULL OR {$col} = '');");
                         $stats[$stat]++;
                     }
+                }
+                // Pasien di Excel rekam medis lama = pasien lama: tidak ditagih biaya pendaftaran lagi.
+                if (! $p->registration_paid) {
+                    $fills[] = 'UPDATE patients SET registration_paid = 1, updated_at = NOW()'
+                        .' WHERE clinic_id = @clinic AND medical_record_number = '.$this->q($finalRm)
+                        .' AND name = '.$this->q($finalName).' AND registration_paid = 0;';
+                    $stats['jadi_pasien_lama']++;
+                }
+                // No. RM berawalan angka cabang (2A-xxx) = pasien cabang Excel ini: penanda cabangnya ikut disamakan.
+                if (self::isBranchRm(Patient::normalizeRm($finalRm))) {
+                    $branchFix[] = 'UPDATE patients SET branch_id = @branch, updated_at = NOW()'
+                        .' WHERE clinic_id = @clinic AND @branch IS NOT NULL AND medical_record_number = '.$this->q($finalRm)
+                        .' AND name = '.$this->q($finalName).' AND (branch_id IS NULL OR branch_id <> @branch);';
+                    $stats['cabang_disamakan']++;
                 }
             } else {
                 $target = $this->freeRm($it['rm'], $it['name'], $dbByRm, $claimedRm);
@@ -210,8 +302,8 @@ class LegacyRekamExcelService
                 if ($it['genderMissing']) {
                     $report[] = [$it['loc'], $it['rm'], $it['name'], 'Catatan', 'Jenis kelamin kosong, diisi P — mohon dicek'];
                 }
-                $inserts[] = 'INSERT INTO patients (clinic_id, medical_record_number, name, gender, phone, nik, address, allergies, registration_paid, created_at, updated_at)'
-                    .' SELECT @clinic, '.implode(', ', array_map(fn ($v) => $this->q($v), [$target, $it['name'], $it['gender'], $it['phone'], $it['nik'], $it['address']]))
+                $inserts[] = 'INSERT INTO patients (clinic_id, branch_id, medical_record_number, name, gender, phone, nik, address, birth_place, birth_date, allergies, registration_paid, created_at, updated_at)'
+                    .' SELECT @clinic, @branch, '.implode(', ', array_map(fn ($v) => $this->q($v), [$target, $it['name'], $it['gender'], $it['phone'], $it['nik'], $it['address'], $it['birth_place'], $it['birth_date']]))
                     .", 'Tidak ada', 1, NOW(), NOW() FROM DUAL"
                     .' WHERE NOT EXISTS (SELECT 1 FROM patients WHERE clinic_id = @clinic AND medical_record_number = '.$this->q($target).');';
                 $stats['pasien_baru']++;
@@ -229,7 +321,7 @@ class LegacyRekamExcelService
 
         // Pasien MR0000xx yang tidak tersentuh: biasanya No. RM Excel-nya sudah dimiliki pasien yang sama (data ganda).
         foreach ($orphans as $o) {
-            if (isset($claimed[$o->id]) || preg_match('/^[A-Z]-\d+$/', Patient::normalizeRm($o->medical_record_number))) {
+            if (isset($claimed[$o->id]) || self::isStandardRm(Patient::normalizeRm($o->medical_record_number))) {
                 continue;
             }
             $twin = $db->first(fn ($x) => $x->id !== $o->id && $this->similar($x->name, $o->name));
@@ -253,10 +345,16 @@ class LegacyRekamExcelService
                 '', '-- 1. Ganti No. RM lama (MR0000xx) sesuai Excel',
             ],
             $renames,
+            ['', '-- 1b. Samakan No. RM pasien deret cabang yang bergeser dengan Excel (dua tahap agar nomor yang bertukar tidak bentrok)'],
+            $shiftTmp,
+            $shiftSet,
+            $shiftUndo,
             ['', '-- 2. Pasien baru'],
             $inserts,
-            ['', '-- 3. Lengkapi telp/NIK/alamat yang masih kosong (data terisi tidak ditimpa)'],
+            ['', '-- 3. Lengkapi telp/NIK/alamat/tempat & tanggal lahir yang masih kosong (data terisi tidak ditimpa)'],
             $fills,
+            ['', '-- 3b. Penanda cabang pasien deret cabang (2A-xxx)'],
+            $branchFix,
             ['', '-- 4. Catatan tanggal kunjungan lama'],
             $visits,
             [
@@ -294,23 +392,29 @@ class LegacyRekamExcelService
         ];
     }
 
-    /** @return array<int,array{loc:string,rm:mixed,name:mixed,gender:mixed,nik:mixed,address:mixed,phone:mixed,dates:array}> */
+    /** @return array<int,array{loc:string,rm:mixed,name:mixed,gender:mixed,nik:mixed,ttl:mixed,address:mixed,phone:mixed,dates:array}> */
     private function readRows(string $file): array
     {
         $reader = IOFactory::createReaderForFile($file);
         $reader->setReadDataOnly(true);
         $out = [];
         foreach ($reader->load($file)->getAllSheets() as $sheet) {
+            $hasTtl = false; // format Malang: kolom ke-5 "Tempat/Tanggal Lahir", alamat & telp bergeser satu
             foreach ($sheet->toArray(null, false, false, false) as $i => $row) {
                 $first = mb_strtolower(trim((string) ($row[0] ?? '')));
                 if ($i === 0 || str_contains($first, 'rm') && str_contains($first, 'no')) {
+                    $col4 = mb_strtolower((string) ($row[4] ?? ''));
+                    $hasTtl = $hasTtl || str_contains($col4, 'lahir') || str_contains($col4, 'tempat');
+
                     continue; // judul kolom
                 }
+                $shift = $hasTtl ? 1 : 0;
                 $out[] = [
                     'loc' => $sheet->getTitle().' baris '.($i + 1),
                     'rm' => $row[0] ?? '', 'name' => $row[1] ?? '', 'gender' => $row[2] ?? '', 'nik' => $row[3] ?? null,
-                    'address' => $row[4] ?? '', 'phone' => $row[5] ?? null,
-                    'dates' => array_values(array_filter(array_slice($row, 6), fn ($v) => $v !== null && trim((string) $v) !== '')),
+                    'ttl' => $hasTtl ? ($row[4] ?? null) : null,
+                    'address' => $row[4 + $shift] ?? '', 'phone' => $row[5 + $shift] ?? null,
+                    'dates' => array_values(array_filter(array_slice($row, 6 + $shift), fn ($v) => $v !== null && trim((string) $v) !== '')),
                 ];
             }
         }
@@ -318,14 +422,26 @@ class LegacyRekamExcelService
         return $out;
     }
 
-    /** "mM-123" → "M-123"; format yang sudah rapi lewat Patient::normalizeRm(). */
+    /** No. RM deret cabang lama, mis. Malang "2A-001". */
+    public static function isBranchRm(string $rm): bool
+    {
+        return (bool) preg_match('/^\d[A-Z]-\d+$/', $rm);
+    }
+
+    /** No. RM standar aplikasi "A-001", termasuk awalan angka cabang Malang "2A-001". */
+    public static function isStandardRm(string $rm): bool
+    {
+        return (bool) preg_match('/^\d?[A-Z]-\d+$/', $rm);
+    }
+
+    /** "mM-123" → "M-123", "2E -1" → "2E-001"; format yang sudah rapi lewat Patient::normalizeRm(). */
     public function cleanRm(string $raw): string
     {
         $rm = Patient::normalizeRm($raw);
-        if ($rm === '' || preg_match('/^[A-Z]-\d+$/', $rm)) {
+        if ($rm === '' || self::isStandardRm($rm)) {
             return $rm;
         }
-        if (preg_match('/([A-Z])\s*[-_.]?\s*(\d+)\s*$/', strtoupper($raw), $m)) {
+        if (preg_match('/(\d?[A-Z])\s*[-_.]?\s*(\d+)\s*$/', strtoupper($raw), $m)) {
             return Patient::normalizeRm($m[1].'-'.$m[2]);
         }
 
@@ -423,10 +539,57 @@ class LegacyRekamExcelService
         return $month && checkdate($month, $day, $year) ? Carbon::create($year, $month, $day)->startOfDay() : null;
     }
 
+    /**
+     * "Malang,12 April 2017" / "Kediri 13 Agustus 1983" / "Malang, 25April 2003" → [tempat, Y-m-d].
+     *
+     * @return array{0:?string,1:?string}
+     */
+    public function parseTtl(mixed $raw, CarbonInterface $today): array
+    {
+        if ($raw === null || trim((string) $raw) === '') {
+            return [null, null];
+        }
+        if (is_int($raw) || is_float($raw)) {
+            $date = $this->parseDate($raw);
+
+            return [null, $date && $date->year >= 1900 && $date->lessThanOrEqualTo($today) ? $date->format('Y-m-d') : null];
+        }
+        $text = trim(preg_replace('/\s+/u', ' ', (string) $raw));
+        if (! preg_match('/^(.*?)[\s,.\/]*(\d{1,2}[\s\-\/.,]*(?:[A-Za-z]+|\d{1,2})[\s\-\/.,]*\d{4})$/u', $text, $m)) {
+            $place = trim($text, " ,.\t");
+
+            return [$place !== '' && ! preg_match('/\d/', $place) ? mb_substr($place, 0, 100) : null, null];
+        }
+        $place = trim($m[1], " ,.\t");
+        $date = $this->parseDate($m[2]);
+        $ok = $date && $date->year >= 1900 && $date->lessThanOrEqualTo($today);
+
+        return [$place !== '' ? mb_substr($place, 0, 100) : null, $ok ? $date->format('Y-m-d') : null];
+    }
+
+    /** Ringkasan isi baris tanpa No. RM & nama (telp/tanggal sisa), atau '' bila kosong. */
+    private function leftover(array $r): string
+    {
+        $values = array_merge([$r['ttl'] ?? null, $r['address'] ?? null, $r['phone'] ?? null], $r['dates'] ?? []);
+        $parts = [];
+        foreach ($values as $v) {
+            if ($v === null || trim((string) $v) === '') {
+                continue;
+            }
+            if ((is_int($v) || is_float($v)) && $v >= 40179 && $v <= 47483) {
+                $parts[] = $this->parseDate($v)->format('d-m-Y');
+            } else {
+                $parts[] = $this->cleanPhone($v) ?? trim((string) $v);
+            }
+        }
+
+        return implode(', ', $parts);
+    }
+
     private function markUsed(string $rm): void
     {
         $this->used[$rm] = true;
-        if (preg_match('/^([A-Z])-(\d+)$/', $rm, $m)) {
+        if (preg_match('/^(\d?[A-Z])-(\d+)$/', $rm, $m)) {
             $this->maxPerLetter[$m[1]] = max($this->maxPerLetter[$m[1]] ?? 0, (int) $m[2]);
         }
     }
@@ -434,12 +597,14 @@ class LegacyRekamExcelService
     /** No. RM Excel bila belum dipakai pasien lain; selain itu nomor berikutnya untuk hurufnya. */
     private function freeRm(string $rm, string $name, $dbByRm, array &$claimedRm): string
     {
-        if ($rm !== '' && ! isset($dbByRm[$rm]) && ! isset($claimedRm[$rm])) {
+        $heldInDb = isset($dbByRm[$rm]) && ! isset($this->vacated[$rm]); // nomor yang dilepas pasien geser = bebas
+        if ($rm !== '' && ! $heldInDb && ! isset($claimedRm[$rm])) {
             $claimedRm[$rm] = true;
 
             return $rm;
         }
-        $letter = preg_match('/^([A-Z])-/', $rm, $m) ? $m[1] : Patient::rmLetter($name);
+        // Awalan cabang ("2A") dipertahankan agar nomor pengganti tetap di deret Malang.
+        $letter = preg_match('/^(\d?[A-Z])-/', $rm, $m) ? $m[1] : Patient::rmLetter($name);
         $next = $letter.'-'.str_pad((string) (($this->maxPerLetter[$letter] ?? 0) + 1), 3, '0', STR_PAD_LEFT);
         $this->markUsed($next);
         $claimedRm[$next] = true;

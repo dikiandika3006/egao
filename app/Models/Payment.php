@@ -15,7 +15,7 @@ class Payment extends Model
         'qris' => 'QRIS',
     ];
 
-    protected $fillable = ['invoice_id', 'received_by', 'method', 'amount', 'paid_at'];
+    protected $fillable = ['invoice_id', 'receipt_id', 'received_by', 'method', 'amount', 'paid_at'];
 
     protected function casts(): array
     {
@@ -25,6 +25,12 @@ class Payment extends Model
     public function invoice(): BelongsTo
     {
         return $this->belongsTo(Invoice::class);
+    }
+
+    /** Kwitansi pembayaran ini (null = data lama sebelum kwitansi per pembayaran). */
+    public function receipt(): BelongsTo
+    {
+        return $this->belongsTo(Receipt::class);
     }
 
     public function receiver(): BelongsTo

@@ -77,8 +77,8 @@ class TransactionDeletionService
                     ->where(['item_id' => $row->item_id, 'branch_id' => $row->branch_id])->delete();
             }
 
-            $invoice->receipts()->delete();
             $invoice->payments()->delete();
+            $invoice->receipts()->delete();
             $invoice->items()->delete();
             $invoice->delete();
 

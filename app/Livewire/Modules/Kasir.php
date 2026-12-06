@@ -112,7 +112,11 @@ class Kasir extends Component
             }));
     }
 
-    public array $pay = ['discount' => 0, 'discount_reason' => '', 'method' => 'tunai', 'amount' => 0, 'cash' => null];
+    /**
+     * Form pembayaran. Baris pertama = method/amount/cash; baris alat bayar tambahan di `splits` (multi alat bayar).
+     * `due`/`note` = jatuh tempo & catatan saat tagihan dijadikan piutang.
+     */
+    public array $pay = ['discount' => 0, 'discount_reason' => '', 'method' => 'tunai', 'amount' => 0, 'cash' => null, 'splits' => [], 'due' => '', 'note' => ''];
 
     public function mount(): void
     {
@@ -137,7 +141,118 @@ class Kasir extends Component
             'method' => array_key_first(Settings::paymentMethods()),
             'amount' => $invoice->outstanding(),
             'cash' => null,
+            'splits' => [],
+            'due' => $invoice->receivable_due?->toDateString() ?? '',
+            'note' => (string) $invoice->receivable_note,
         ];
+    }
+
+    /** Tambah baris alat bayar (mis. sebagian tunai + sebagian QRIS). Nominal awal = sisa yang belum terisi. */
+    public function addSplit(): void
+    {
+        $invoice = $this->query()->findOrFail($this->selected);
+        $filled = (int) $this->pay['amount'] + collect($this->pay['splits'] ?? [])->sum(fn ($r) => (int) ($r['amount'] ?? 0));
+        $used = array_merge([$this->pay['method']], array_column($this->pay['splits'] ?? [], 'method'));
+        $next = collect(array_keys(Settings::paymentMethods()))->first(fn ($m) => ! in_array($m, $used, true)) ?? $this->pay['method'];
+
+        $this->pay['splits'][] = ['method' => $next, 'amount' => max(0, $invoice->outstanding() - $filled)];
+    }
+
+    public function removeSplit(int $index): void
+    {
+        unset($this->pay['splits'][$index]);
+        $this->pay['splits'] = array_values($this->pay['splits']);
+    }
+
+    /**
+     * Validasi & gabungkan baris alat bayar → [['method' => .., 'amount' => ..], ...] (nominal 0 dibuang).
+     * $allowZero: menjadikan piutang boleh tanpa pembayaran.
+     */
+    private function paymentRows(Invoice $invoice, bool $allowZero = false): array
+    {
+        $methods = array_keys(Settings::paymentMethods());
+        $this->pay['splits'] = array_values($this->pay['splits'] ?? []);
+
+        $this->validate([
+            'pay.method' => ['required', Rule::in($methods)],
+            'pay.amount' => [$allowZero ? 'nullable' : 'required', 'integer', 'min:'.($allowZero ? 0 : 1)],
+            'pay.splits' => ['array', 'max:5'],
+            'pay.splits.*.method' => ['required', Rule::in($methods)],
+            'pay.splits.*.amount' => ['required', 'integer', 'min:1'],
+            'pay.cash' => ['nullable', 'integer', 'min:0'],
+        ], [
+            'pay.splits.*.amount.min' => 'Nominal minimal Rp1 (hapus baris bila tidak dipakai).',
+            'pay.splits.*.amount.required' => 'Isi nominal atau hapus baris ini.',
+        ], [
+            'pay.amount' => 'jumlah bayar', 'pay.cash' => 'uang diterima', 'pay.method' => 'metode',
+            'pay.splits.*.method' => 'metode', 'pay.splits.*.amount' => 'nominal',
+        ]);
+
+        $rows = collect([['method' => $this->pay['method'], 'amount' => (int) $this->pay['amount']]])
+            ->concat(collect($this->pay['splits'])->map(fn ($r) => ['method' => $r['method'], 'amount' => (int) $r['amount']]))
+            ->filter(fn ($r) => $r['amount'] > 0)
+            ->values();
+
+        $total = (int) $rows->sum('amount');
+        if ($total > $invoice->outstanding()) {
+            throw ValidationException::withMessages(['pay.amount' => 'Total pembayaran '.Format::rupiah($total).' melebihi sisa tagihan ('.Format::rupiah($invoice->outstanding()).').']);
+        }
+
+        $cashPart = (int) $rows->where('method', 'tunai')->sum('amount');
+        if ($cashPart > 0 && filled($this->pay['cash']) && (int) $this->pay['cash'] < $cashPart) {
+            throw ValidationException::withMessages(['pay.cash' => 'Uang diterima kurang dari bagian tunai ('.Format::rupiah($cashPart).').']);
+        }
+
+        return $rows->all();
+    }
+
+    /**
+     * Catat pembayaran (satu baris per alat bayar) + satu kwitansi untuk penerimaan ini, di dalam transaksi.
+     * Kwitansi cicilan (is_final = false) bila belum lunas; kwitansi final saat lunas. Mengembalikan kwitansi.
+     */
+    private function recordPayments(Invoice $invoice, array $rows): Receipt
+    {
+        $amount = (int) array_sum(array_column($rows, 'amount'));
+        if ($amount > $invoice->outstanding()) {
+            throw ValidationException::withMessages(['pay.amount' => 'Tagihan sudah berubah, muat ulang.']);
+        }
+
+        $paid = $invoice->paid + $amount;
+        $done = $paid >= $invoice->total;
+        $receipt = $this->issueReceipt($invoice, $amount, $done);
+
+        foreach ($rows as $row) {
+            $invoice->payments()->create([
+                'receipt_id' => $receipt->id,
+                'received_by' => auth()->id(),
+                'method' => $row['method'],
+                'amount' => (int) $row['amount'],
+                'paid_at' => now(),
+            ]);
+        }
+
+        // Pembayaran pertama tagihan berbiaya pendaftaran → pasien tercatat sebagai pasien lama.
+        if ($invoice->visit && $invoice->items()->where('fee_kind', InvoiceItem::FEE_REGISTRATION)->exists()) {
+            Patient::whereKey($invoice->visit->patient_id)->update(['registration_paid' => true]);
+        }
+
+        $invoice->update([
+            'paid' => $paid,
+            'status' => $done ? Invoice::STATUS_PAID : Invoice::STATUS_PARTIAL,
+            'paid_at' => $done ? now() : null,
+        ]);
+
+        if ($done) {
+            $this->completeVisit($invoice);
+        }
+
+        return $receipt;
+    }
+
+    /** Kunjungan selesai (pasien pulang). Yang sudah selesai (mis. piutang) tidak diubah waktunya. */
+    private function completeVisit(Invoice $invoice): void
+    {
+        $invoice->visit()->where('status', '!=', VisitStatus::Selesai)->update(['status' => VisitStatus::Selesai, 'completed_at' => now()]);
     }
 
     public function close(): void
@@ -224,58 +339,88 @@ class Kasir extends Component
         $invoice = $this->query()->with('visit')->findOrFail($this->selected);
         abort_unless(in_array($invoice->status, [Invoice::STATUS_UNPAID, Invoice::STATUS_PARTIAL], true), 422);
 
-        $this->validate([
-            'pay.method' => ['required', Rule::in(array_keys(Settings::paymentMethods()))],
-            'pay.amount' => ['required', 'integer', 'min:1', 'max:'.$invoice->outstanding()],
-            'pay.cash' => ['nullable', 'integer', Rule::when($this->pay['method'] === 'tunai' && filled($this->pay['cash']), ['gte:pay.amount'])],
-        ], ['pay.amount.max' => 'Melebihi sisa tagihan ('.Format::rupiah($invoice->outstanding()).').', 'pay.cash.gte' => 'Uang diterima kurang dari jumlah bayar.'], [
-            'pay.amount' => 'jumlah bayar', 'pay.cash' => 'uang diterima',
-        ]);
+        $rows = $this->paymentRows($invoice);
 
-        $receipt = DB::transaction(function () use ($invoice) {
-            $invoice = Invoice::lockForUpdate()->findOrFail($invoice->id);
-            if ((int) $this->pay['amount'] > $invoice->outstanding()) {
-                throw ValidationException::withMessages(['pay.amount' => 'Tagihan sudah berubah, muat ulang.']);
-            }
+        $receipt = DB::transaction(function () use ($invoice, $rows) {
+            $locked = Invoice::with('visit')->lockForUpdate()->findOrFail($invoice->id);
+            abort_unless(in_array($locked->status, [Invoice::STATUS_UNPAID, Invoice::STATUS_PARTIAL], true), 422);
 
-            $invoice->payments()->create([
-                'received_by' => auth()->id(),
-                'method' => $this->pay['method'],
-                'amount' => (int) $this->pay['amount'],
-                'paid_at' => now(),
-            ]);
-
-            // Pembayaran pertama tagihan berbiaya pendaftaran → pasien tercatat sebagai pasien lama.
-            if ($invoice->visit && $invoice->items()->where('fee_kind', InvoiceItem::FEE_REGISTRATION)->exists()) {
-                Patient::whereKey($invoice->visit->patient_id)->update(['registration_paid' => true]);
-            }
-
-            $paid = $invoice->paid + (int) $this->pay['amount'];
-            $done = $paid >= $invoice->total;
-            $invoice->update([
-                'paid' => $paid,
-                'status' => $done ? Invoice::STATUS_PAID : Invoice::STATUS_PARTIAL,
-                'paid_at' => $done ? now() : null,
-            ]);
-
-            if (! $done) {
-                return null;
-            }
-
-            $invoice->visit()->update(['status' => VisitStatus::Selesai, 'completed_at' => now()]);
-
-            return $this->issueReceipt($invoice);
+            return $this->recordPayments($locked, $rows);
         });
 
-        AuditLog::record('invoice.payment', $invoice, ['amount' => (int) $this->pay['amount'], 'method' => $this->pay['method']]);
+        AuditLog::record('invoice.payment', $invoice, ['amount' => $receipt->amount, 'rows' => $rows, 'receipt' => $receipt->code]);
 
-        if ($receipt) {
-            $this->toast("Lunas. Kwitansi {$receipt->code} siap dicetak.");
-        } else {
-            $this->toast('Pembayaran sebagian dicatat.');
-        }
+        $this->toast($receipt->is_final
+            ? "Lunas. Kwitansi {$receipt->code} siap dicetak."
+            : 'Pembayaran sebagian dicatat. Kwitansi cicilan '.$receipt->code.' · sisa '.Format::rupiah($invoice->fresh()->outstanding()).'.');
 
         $this->open($invoice->id);
+    }
+
+    /**
+     * Pasien pulang belum lunas: catat pembayaran sekarang (boleh Rp0, boleh beberapa alat bayar), lalu sisanya jadi piutang.
+     * Kunjungan selesai; tagihan pindah ke tab Piutang dan bisa dicicil kapan saja. Fee dokter tidak menunggu pelunasan.
+     */
+    public function jadikanPiutang(): void
+    {
+        $invoice = $this->query()->with('visit')->findOrFail($this->selected);
+        abort_unless(in_array($invoice->status, [Invoice::STATUS_UNPAID, Invoice::STATUS_PARTIAL], true) && $invoice->outstanding() > 0, 422);
+
+        $this->validate([
+            'pay.due' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:today'],
+            'pay.note' => ['nullable', 'string', 'max:255'],
+        ], ['pay.due.after_or_equal' => 'Jatuh tempo tidak boleh sebelum hari ini.'], ['pay.due' => 'jatuh tempo', 'pay.note' => 'catatan']);
+
+        $rows = $this->paymentRows($invoice, allowZero: true);
+        if (array_sum(array_column($rows, 'amount')) >= $invoice->outstanding()) {
+            throw ValidationException::withMessages(['pay.amount' => 'Jumlah bayar melunasi tagihan. Kurangi jumlah bayar (boleh Rp0) agar sisanya jadi piutang, atau tekan "Terima pembayaran".']);
+        }
+
+        $receipt = DB::transaction(function () use ($invoice, $rows) {
+            $locked = Invoice::with('visit')->lockForUpdate()->findOrFail($invoice->id);
+            abort_unless(in_array($locked->status, [Invoice::STATUS_UNPAID, Invoice::STATUS_PARTIAL], true), 422);
+
+            $receipt = $rows ? $this->recordPayments($locked, $rows) : null;
+
+            $locked->update([
+                'receivable_at' => $locked->receivable_at ?? now(),
+                'receivable_due' => filled($this->pay['due']) ? $this->pay['due'] : null,
+                'receivable_note' => filled($this->pay['note']) ? trim($this->pay['note']) : null,
+            ]);
+            $this->completeVisit($locked);
+
+            return $receipt;
+        });
+
+        $invoice->refresh();
+        AuditLog::record('invoice.receivable', $invoice, [
+            'paid_now' => (int) $receipt?->amount, 'rows' => $rows, 'outstanding' => $invoice->outstanding(),
+            'due' => $invoice->receivable_due?->toDateString(), 'note' => $invoice->receivable_note,
+        ]);
+
+        $this->tab = 'piutang';
+        $this->toast('Disimpan sebagai piutang · sisa '.Format::rupiah($invoice->outstanding()).($receipt ? ". Kwitansi {$receipt->code} siap dicetak." : '.'));
+        $this->open($invoice->id);
+    }
+
+    /** Ubah jatuh tempo/catatan piutang yang sudah ada (tanpa mencatat pembayaran). */
+    public function ubahPiutang(): void
+    {
+        $invoice = $this->query()->findOrFail($this->selected);
+        abort_unless($invoice->isReceivable(), 422);
+
+        $this->validate([
+            'pay.due' => ['nullable', 'date_format:Y-m-d'],
+            'pay.note' => ['nullable', 'string', 'max:255'],
+        ], attributes: ['pay.due' => 'jatuh tempo', 'pay.note' => 'catatan']);
+
+        $invoice->update([
+            'receivable_at' => $invoice->receivable_at ?? $invoice->created_at,
+            'receivable_due' => filled($this->pay['due']) ? $this->pay['due'] : null,
+            'receivable_note' => filled($this->pay['note']) ? trim($this->pay['note']) : null,
+        ]);
+        AuditLog::record('invoice.receivable.updated', $invoice, ['due' => $invoice->receivable_due?->toDateString(), 'note' => $invoice->receivable_note]);
+        $this->toast('Data piutang disimpan.');
     }
 
     // ── Penjualan langsung tanpa kunjungan (pasien rujukan / pembeli umum) ──
@@ -399,8 +544,11 @@ class Kasir extends Component
         $this->toast('Biaya admin dihapus dari tagihan ini.');
     }
 
-    /** FR-CTK-02: nomor kwitansi berurutan per cabang, mulai dari angka di pengaturan cabang. */
-    private function issueReceipt(Invoice $invoice): Receipt
+    /**
+     * FR-CTK-02: nomor kwitansi berurutan per cabang, mulai dari angka di pengaturan cabang.
+     * Satu kwitansi per penerimaan pembayaran: $amount = nominal yang dibayar, $final = tagihan lunas.
+     */
+    private function issueReceipt(Invoice $invoice, int $amount, bool $final): Receipt
     {
         $branch = $invoice->branch()->lockForUpdate()->first();
         $last = (int) Receipt::where('branch_id', $branch->id)->max('number');
@@ -411,6 +559,8 @@ class Kasir extends Component
             'branch_id' => $branch->id,
             'number' => $number,
             'code' => Receipts::code($branch->code, $number),
+            'amount' => $amount,
+            'is_final' => $final,
         ]);
     }
 
@@ -426,15 +576,17 @@ class Kasir extends Component
 
     public function render(BranchContext $context)
     {
-        $pending = $this->query()
+        $open = $this->query()
             ->whereIn('status', [Invoice::STATUS_UNPAID, Invoice::STATUS_PARTIAL])
             ->with(['visit.patient', 'visit.doctor', 'patient', 'branch'])
             ->orderBy('updated_at')
             ->get();
 
-        // Piutang: tagihan belum lunas dari hari sebelumnya (cicilan/bayar sebagian). Fee dokter tidak menunggu pelunasan.
-        $receivables = $pending->filter(fn (Invoice $i) => $i->created_at->lt(today()))
-            ->sortBy('created_at')->values();
+        // Piutang: dijadikan piutang di kasir, atau sisa tagihan dari hari sebelumnya. Fee dokter tidak menunggu pelunasan.
+        // Urut: lewat jatuh tempo dulu, lalu jatuh tempo terdekat, lalu yang tanpa jatuh tempo (terlama dulu).
+        [$receivables, $pending] = $open->partition(fn (Invoice $i) => $i->isReceivable());
+        $receivables = $receivables->sortBy(fn (Invoice $i) => [$i->receivable_due ? 0 : 1, $i->receivable_due?->timestamp ?? 0, $i->created_at->timestamp])->values();
+        $pending = $pending->values();
 
         $paidToday = $this->query()
             ->where('status', Invoice::STATUS_PAID)
@@ -444,8 +596,10 @@ class Kasir extends Component
             ->get();
 
         $invoice = $this->selected
-            ? $this->query()->with(['visit.patient', 'visit.doctor', 'visit.assistant', 'visit.assistant2', 'patient', 'branch', 'items', 'payments.receiver', 'receipts'])->find($this->selected)
+            ? $this->query()->with(['visit.patient', 'visit.doctor', 'visit.assistant', 'visit.assistant2', 'patient', 'branch', 'items', 'payments.receiver', 'receipts.branch'])->find($this->selected)
             : null;
+        // Kwitansi bisa lebih dari satu (cicilan): pasang relasi balik agar tidak lazy load.
+        $invoice?->receipts->each->setRelation('invoice', $invoice);
 
         [$historyFrom, $historyTo] = $this->historyRange();
         $history = $this->tab === 'riwayat'
@@ -460,7 +614,7 @@ class Kasir extends Component
             'rangeTo' => $historyTo,
             'pending' => $pending,
             // Tombol Edit: tagihan kunjungan yang belum dibayar sama sekali dan boleh diubah pengguna ini (aturan Mode edit pemeriksaan).
-            'editableIds' => $pending->filter(fn (Invoice $i) => $i->visit && app(ExamService::class)->canEditSentBilling($i->visit))->pluck('id')->all(),
+            'editableIds' => $open->filter(fn (Invoice $i) => $i->visit && app(ExamService::class)->canEditSentBilling($i->visit))->pluck('id')->all(),
             'paidToday' => $paidToday,
             'receivables' => $receivables,
             'invoice' => $invoice,

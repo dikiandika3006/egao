@@ -457,10 +457,10 @@ class Faq
         [
             'group' => 'Kasir',
             'q' => 'Di mana melihat piutang / cicilan pasien?',
-            'a' => 'Di Kasir, tab "Piutang": tagihan belum lunas atau bayar sebagian dari hari sebelumnya, lengkap dengan tanggal, umur (hari), yang sudah dibayar, dan total piutang. Pembayaran berikutnya dicatat dari tagihan yang sama. Fee dokter tidak menunggu pelunasan. Total piutang juga tampil di Laporan.',
+            'a' => 'Bila pasien pulang belum lunas, buka tagihannya di Kasir. Isi pembayaran yang diterima sekarang (boleh Rp0), lalu buka "Jadikan piutang". Isi jatuh tempo dan catatan bila perlu (keduanya opsional), lalu tekan "Simpan sebagai piutang". Kunjungan menjadi selesai dan tagihan pindah ke tab "Piutang". Bila ada pembayaran, kwitansi "Pembayaran sebagian" terbit. Tab Piutang juga memuat sisa tagihan dari hari sebelumnya. Isinya: tanggal, umur (hari), yang sudah dibayar, jatuh tempo (merah bila lewat), catatan, dan total piutang. Urutannya mulai dari jatuh tempo terdekat. Untuk mencicil, klik tagihannya lalu tekan "Terima pembayaran". Tiap cicilan mendapat kwitansi sendiri, dan pelunasan mendapat kwitansi lunas. Jatuh tempo dan catatan bisa diubah di "Ubah jatuh tempo / catatan piutang". Hanya pengguna berizin Edit Kasir yang bisa menjadikan piutang. Fee dokter tidak menunggu pelunasan.',
             'where' => 'Kasir › Piutang',
             'roles' => 'Admin, Owner',
-            'tags' => 'piutang cicilan bayar sebagian kurang hutang pasien behel',
+            'tags' => 'piutang cicilan bayar sebagian kurang hutang pasien behel jatuh tempo jadikan piutang kwitansi cicilan',
         ],
         [
             'group' => 'Kasir & pembayaran',
@@ -473,10 +473,10 @@ class Faq
         [
             'group' => 'Kasir & pembayaran',
             'q' => 'Bagaimana menerima pembayaran dan mencetak kwitansi?',
-            'a' => 'Buka Kasir, pilih tagihan pasien, isi pembayaran (boleh sebagian). Saat lunas, kwitansi terbit otomatis dan bisa dicetak/diunduh PDF A5.',
+            'a' => 'Buka Kasir, pilih tagihan pasien, pilih metode, lalu isi jumlah bayar (boleh sebagian). Bila pasien membayar dengan lebih dari satu cara, mis. sebagian tunai dan sisanya QRIS, tekan "+ Tambah alat bayar" lalu isi metode dan nominal tiap baris. Untuk bagian tunai, isi "Uang diterima" agar kembalian terhitung. Ringkasan "Dibayar sekarang / Sisa setelah ini" tampil di bawahnya. Tekan "Terima pembayaran". Setiap pembayaran menerbitkan kwitansi yang bisa dicetak, diunduh PDF A5, atau dikirim lewat WA: kwitansi lunas saat tagihan lunas, kwitansi "Pembayaran sebagian" untuk cicilan.',
             'where' => 'Kasir',
             'roles' => 'Owner, Admin',
-            'tags' => 'bayar pembayaran kwitansi struk cetak lunas cicil',
+            'tags' => 'bayar pembayaran kwitansi struk cetak lunas cicil multi alat bayar split tunai qris transfer debit gabungan',
         ],
         [
             'group' => 'Kasir & pembayaran',

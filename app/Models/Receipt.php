@@ -7,19 +7,32 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Receipt extends Model
 {
-    protected $fillable = ['invoice_id', 'branch_id', 'number', 'code', 'printed_at', 'voided_at', 'void_reason'];
+    protected $fillable = ['invoice_id', 'branch_id', 'number', 'code', 'amount', 'is_final', 'printed_at', 'voided_at', 'void_reason'];
 
     protected function casts(): array
     {
         return [
             'printed_at' => 'datetime',
             'voided_at' => 'datetime',
+            'is_final' => 'boolean',
         ];
     }
 
     public function invoice(): BelongsTo
     {
         return $this->belongsTo(Invoice::class);
+    }
+
+    /** Pembayaran (bisa beberapa alat bayar) yang diterima dengan kwitansi ini. */
+    public function payments(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(Payment::class);
+    }
+
+    /** Nominal yang dibayar dengan kwitansi ini; kwitansi lama (amount kosong) = total tagihan. */
+    public function paidAmount(): int
+    {
+        return (int) ($this->amount ?? $this->invoice?->total ?? 0);
     }
 
     public function branch(): BelongsTo
@@ -55,7 +68,7 @@ class Receipt extends Model
         $number = strlen($digits) < 9 ? '' : (str_starts_with($digits, '0') ? '62'.substr($digits, 1) : $digits);
 
         $name = trim(preg_replace('/\s+/', ' ', (string) $invoice?->payerName())) ?: 'Bapak/Ibu';
-        $total = $invoice && ! \App\Support\Format::masked() ? ' sebesar '.\App\Support\Format::rupiah($invoice->total) : '';
+        $total = $invoice && ! \App\Support\Format::masked() ? ' sebesar '.\App\Support\Format::rupiah($this->paidAmount()) : '';
 
         $text = "Halo, {$name}!\n\n"
             .'Berikut kwitansi pembayaran Anda di Egao Dental Care '.$this->branch?->shortName()

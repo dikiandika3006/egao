@@ -43,7 +43,7 @@ class Report
         $payments = Payment::query()
             ->whereHas('invoice', fn ($q) => $q->whereIn('branch_id', $branchIds))
             ->whereBetween('paid_at', [$from, $to])
-            ->with(['invoice.visit.patient', 'invoice.visit.doctor', 'invoice.patient', 'invoice.receipts', 'receiver'])
+            ->with(['invoice.visit.patient', 'invoice.visit.doctor', 'invoice.patient', 'invoice.receipts', 'receipt', 'receiver'])
             ->orderBy('paid_at')
             ->get()
             ->map(fn (Payment $p) => [
@@ -52,7 +52,7 @@ class Report
                 'patient' => $p->invoice->payerPatient(),
                 'buyer' => $p->invoice->payerName(),
                 'doctor' => $p->invoice->visit?->doctor?->name ?? ($p->invoice->isDirectSale() ? 'Penjualan langsung' : null),
-                'receipt' => $p->invoice->receipts->whereNull('voided_at')->last()?->code,
+                'receipt' => $p->receipt?->code ?? $p->invoice->receipts->whereNull('voided_at')->last()?->code,
                 'method' => $p->method,
                 'method_label' => Payment::METHODS[$p->method] ?? $p->method,
                 'amount' => (int) $p->amount,

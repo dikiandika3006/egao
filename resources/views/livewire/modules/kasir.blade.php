@@ -28,7 +28,7 @@
                             <button type="button" wire:click="open({{ $inv->id }})" @class(['flex w-full flex-wrap items-center gap-3 px-5 py-4 text-left hover:bg-mist', 'bg-leaf-50' => $invoice?->id === $inv->id])>
                                 <div class="min-w-0 flex-1">
                                     <p class="font-semibold">{{ $inv->payerName() }}@if ($inv->isDirectSale()) <span class="ml-1 rounded bg-orange-soft px-1.5 py-0.5 text-[10px] font-semibold text-orange-ink">Penjualan langsung</span>@endif</p>
-                                    <p class="mt-0.5 text-[12px] text-muted">{{ $inv->payerPatient()?->rmCode() ?? 'Tanpa RM' }}@if ($context->isAll()) · {{ $inv->branch->shortName() }}@endif · {{ $inv->paid_at->translatedFormat('j M Y, H.i') }} · {{ $inv->receipts->first()?->code ?? '—' }}</p>
+                                    <p class="mt-0.5 text-[12px] text-muted">{{ $inv->payerPatient()?->rmCode() ?? 'Tanpa RM' }}@if ($context->isAll()) · {{ $inv->branch->shortName() }}@endif · {{ $inv->paid_at->translatedFormat('j M Y, H.i') }} · {{ $inv->mainReceipt()?->code ?? '—' }}</p>
                                 </div>
                                 <div class="text-right">
                                     <p class="font-semibold">@rupiah($inv->total)</p>
@@ -54,8 +54,16 @@
                             <div class="min-w-0 flex-1">
                                 <p class="font-semibold">{{ $inv->payerName() }}@if ($inv->isDirectSale()) <span class="ml-1 rounded bg-orange-soft px-1.5 py-0.5 text-[10px] font-semibold text-orange-ink">Penjualan langsung</span>@endif</p>
                                 <p class="mt-0.5 text-[12px] text-muted">{{ $inv->payerPatient()?->rmCode() ?? 'Tanpa RM' }}@if ($context->isAll()) · {{ $inv->branch->shortName() }}@endif
-                                    @if ($tab === 'lunas') · {{ $inv->paid_at->format('H.i') }} · {{ $inv->receipts->first()?->code }}@endif
-                                    @if ($tab === 'piutang') · {{ $inv->created_at->translatedFormat('j M Y') }} · {{ (int) $inv->created_at->startOfDay()->diffInDays(today()) }} hari · dibayar @rupiah($inv->paid)@endif</p>
+                                    @if ($tab === 'lunas') · {{ $inv->paid_at->format('H.i') }} · {{ $inv->mainReceipt()?->code }}@endif
+                                    @if ($tab === 'piutang') · {{ $inv->created_at->translatedFormat('j M Y') }} · {{ (int) $inv->created_at->copy()->startOfDay()->diffInDays(today()) }} hari · dibayar @rupiah($inv->paid)@endif</p>
+                                @if ($tab === 'piutang' && ($inv->receivable_due || $inv->receivable_note))
+                                    <p class="mt-1 text-[12px]">
+                                        @if ($inv->receivable_due)
+                                            <span @class(['pill', 'bg-rose-soft text-rose-ink' => $inv->isOverdue(), 'bg-mist text-muted' => ! $inv->isOverdue()])>{{ $inv->isOverdue() ? 'Lewat jatuh tempo' : 'Jatuh tempo' }} {{ $inv->receivable_due->translatedFormat('j M Y') }}</span>
+                                        @endif
+                                        @if ($inv->receivable_note)<span class="text-muted">{{ $inv->receivable_note }}</span>@endif
+                                    </p>
+                                @endif
                             </div>
                             <div class="text-right">
                                 <p class="font-semibold">@rupiah($tab === 'lunas' ? $inv->total : $inv->outstanding())</p>
@@ -63,7 +71,7 @@
                             </div>
                         </button>
                         {{-- Edit tindakan/harga lewat Mode edit pemeriksaan (hanya bila belum ada pembayaran & pengguna berhak). --}}
-                        @if ($tab === 'tagihan' && in_array($inv->id, $editableIds, true))
+                        @if ($tab !== 'lunas' && in_array($inv->id, $editableIds, true))
                             <a href="{{ route('rekam-medis.periksa', ['visit' => $inv->visit_id, 'edit' => 1]) }}" wire:navigate class="mr-3 inline-flex shrink-0 items-center gap-1 rounded-lg border border-orange-ink/30 bg-orange-soft px-3 py-1.5 text-xs font-semibold text-orange-ink transition hover:bg-orange-ink hover:text-white" data-edit-billing>✎ Edit</a>
                         @endif
                     </li>
@@ -157,6 +165,17 @@
                     @endif
                 </dl>
 
+                @if ($invoice->isReceivable())
+                    <div @class(['mt-3 rounded-xl px-3 py-2.5 text-sm', 'bg-rose-soft text-rose-ink' => $invoice->isOverdue(), 'bg-amber-soft text-amber-ink' => ! $invoice->isOverdue()])>
+                        <p class="font-semibold">Piutang @rupiah($invoice->outstanding()){{ $invoice->isOverdue() ? ' · lewat jatuh tempo' : '' }}</p>
+                        <p class="mt-0.5 text-xs">
+                            Sejak {{ ($invoice->receivable_at ?? $invoice->created_at)->translatedFormat('j M Y') }}
+                            @if ($invoice->receivable_due) · jatuh tempo {{ $invoice->receivable_due->translatedFormat('j M Y') }}@endif
+                            @if ($invoice->receivable_note) · {{ $invoice->receivable_note }}@endif
+                        </p>
+                    </div>
+                @endif
+
                 {{-- Diskon diberikan dokter di pemeriksaan; di Kasir hanya Owner yang bisa mengubah. --}}
                 @if ($canDiscount && $invoice->status === Invoice::STATUS_UNPAID && $invoice->paid === 0)
                     <details class="mt-4 rounded-xl bg-mist p-3 text-sm" @if ($invoice->discount || $errors->has('pay.discount*')) open @endif>
@@ -173,6 +192,14 @@
                 @endif
 
                 @if (in_array($invoice->status, [Invoice::STATUS_UNPAID, Invoice::STATUS_PARTIAL], true))
+                    @php
+                        // Multi alat bayar: baris pertama (pay.method/amount) + baris tambahan (pay.splits).
+                        $splitRows = $pay['splits'] ?? [];
+                        $payNow = (int) $pay['amount'] + collect($splitRows)->sum(fn ($r) => (int) ($r['amount'] ?? 0));
+                        $cashPart = ($pay['method'] === 'tunai' ? (int) $pay['amount'] : 0) + collect($splitRows)->where('method', 'tunai')->sum(fn ($r) => (int) ($r['amount'] ?? 0));
+                        $hasCash = $pay['method'] === 'tunai' || collect($splitRows)->contains('method', 'tunai');
+                        $after = $invoice->outstanding() - $payNow;
+                    @endphp
                     <form wire:submit="submitPayment" class="mt-4 space-y-3" x-data>
                         <div>
                             <label class="label">Metode</label>
@@ -184,31 +211,84 @@
                                     </label>
                                 @endforeach
                             </div>
+                            <x-error for="pay.method" />
                         </div>
                         <div>
-                            <label class="label">Jumlah bayar</label>
+                            <label class="label">{{ $splitRows ? 'Jumlah ('.($methods[$pay['method']] ?? $pay['method']).')' : 'Jumlah bayar' }}</label>
                             <x-money model="pay.amount" live />
                             <x-error for="pay.amount" />
                         </div>
-                        @if ($pay['method'] === 'tunai')
+
+                        {{-- Alat bayar tambahan, mis. sebagian tunai + sebagian QRIS --}}
+                        @foreach ($splitRows as $i => $row)
+                            <div wire:key="split-{{ $i }}" class="rounded-xl border border-line p-2.5" data-split-row>
+                                <div class="grid grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_auto] items-center gap-2">
+                                    <select wire:model.live="pay.splits.{{ $i }}.method" class="input" aria-label="Metode tambahan {{ $i + 1 }}">
+                                        @foreach ($methods as $key => $label)
+                                            <option value="{{ $key }}">{{ $label }}</option>
+                                        @endforeach
+                                    </select>
+                                    <x-money model="pay.splits.{{ $i }}.amount" live />
+                                    <button type="button" wire:click="removeSplit({{ $i }})" class="btn-ghost min-h-9 px-2.5 text-muted hover:text-rose-ink" title="Hapus alat bayar ini">✕</button>
+                                </div>
+                                <x-error for="pay.splits.{{ $i }}.method" /><x-error for="pay.splits.{{ $i }}.amount" />
+                            </div>
+                        @endforeach
+                        @if (count($splitRows) < 5 && count($methods) > 1)
+                            <button type="button" wire:click="addSplit" class="text-sm font-medium text-brand-600 hover:underline">+ Tambah alat bayar</button>
+                        @endif
+
+                        @if ($hasCash)
                             <div>
-                                <label class="label">Uang diterima</label>
+                                <label class="label">Uang diterima (tunai)</label>
                                 <x-money model="pay.cash" live />
                                 <x-error for="pay.cash" />
-                                @if (filled($pay['cash']) && (int) $pay['cash'] >= (int) $pay['amount'])
-                                    <p class="mt-1.5 text-sm">Kembalian: <b>@rupiah((int) $pay['cash'] - (int) $pay['amount'])</b></p>
+                                @if (filled($pay['cash']) && (int) $pay['cash'] >= $cashPart)
+                                    <p class="mt-1.5 text-sm">Kembalian: <b>@rupiah((int) $pay['cash'] - $cashPart)</b></p>
                                 @endif
                             </div>
                         @endif
+
+                        <dl class="space-y-1 rounded-xl bg-mist px-3 py-2.5 text-sm">
+                            <div class="flex justify-between"><dt class="text-muted">Dibayar sekarang</dt><dd class="font-semibold">@rupiah($payNow)</dd></div>
+                            <div class="flex justify-between"><dt class="text-muted">Sisa setelah ini</dt><dd @class(['font-semibold', 'text-rose-ink' => $after < 0])>{{ $after < 0 ? 'Lebih '.Format::rupiah(-$after) : Format::rupiah($after) }}</dd></div>
+                        </dl>
                         <button class="btn-primary w-full" wire:loading.attr="disabled">Terima pembayaran</button>
                     </form>
+
+                    {{-- Pasien pulang belum lunas: sisa dicatat sebagai piutang (boleh tanpa bayar). --}}
+                    @if ($canEdit && $invoice->outstanding() > 0)
+                        <details class="mt-3 rounded-xl border border-line p-3 text-sm" @if ($errors->has('pay.due') || $errors->has('pay.note')) open @endif>
+                            <summary class="cursor-pointer font-medium">{{ $invoice->isReceivable() ? 'Ubah jatuh tempo / catatan piutang' : 'Jadikan piutang' }}</summary>
+                            <div class="mt-3 space-y-2">
+                                @unless ($invoice->isReceivable())
+                                    <p class="text-xs text-muted">Pembayaran yang diisi di atas (boleh Rp0) dicatat dulu, lalu sisanya menjadi piutang. Kunjungan selesai dan tagihan pindah ke tab Piutang untuk dicicil.</p>
+                                @endunless
+                                <div>
+                                    <label class="label">Jatuh tempo (opsional)</label>
+                                    <input type="date" wire:model="pay.due" min="{{ today()->toDateString() }}" class="input">
+                                    <x-error for="pay.due" />
+                                </div>
+                                <div>
+                                    <label class="label">Catatan (opsional)</label>
+                                    <input type="text" wire:model="pay.note" maxlength="255" class="input" placeholder="mis. cicilan behel tiap bulan">
+                                    <x-error for="pay.note" />
+                                </div>
+                                @if ($invoice->isReceivable())
+                                    <button type="button" wire:click="ubahPiutang" wire:loading.attr="disabled" class="btn-soft w-full">Simpan</button>
+                                @else
+                                    <button type="button" wire:click="jadikanPiutang" wire:confirm="Simpan sisa tagihan {{ $invoice->payerName() }} sebagai piutang? Pembayaran yang diisi (bila ada) dicatat dulu." wire:loading.attr="disabled" class="btn-soft w-full">Simpan sebagai piutang</button>
+                                @endif
+                            </div>
+                        </details>
+                    @endif
                 @endif
 
                 @if ($invoice->payments->isNotEmpty())
                     <h3 class="mt-5 text-sm font-semibold">Pembayaran</h3>
                     <ul class="mt-2 space-y-1 text-[13px] text-muted">
                         @foreach ($invoice->payments as $p)
-                            <li class="flex justify-between"><span>{{ $p->paid_at->format('d/m H.i') }} · {{ $allMethods[$p->method] ?? $p->method }} · {{ $p->receiver?->name }}</span><span class="text-brand-700">@rupiah($p->amount)</span></li>
+                            <li class="flex justify-between gap-2"><span>{{ $p->paid_at->format('d/m H.i') }} · {{ $allMethods[$p->method] ?? $p->method }} · {{ $p->receiver?->name }}@if ($p->receipt_id) · <span class="text-[11px]">{{ $invoice->receipts->firstWhere('id', $p->receipt_id)?->code }}</span>@endif</span><span class="text-brand-700">@rupiah($p->amount)</span></li>
                         @endforeach
                     </ul>
                 @endif
@@ -216,7 +296,7 @@
                 @foreach ($invoice->receipts as $r)
                     {{-- Kirim WA: chat WA ke nomor pasien tercatat berisi pesan + link sementara kwitansi (Receipt::whatsappUrl). --}}
                     <div wire:key="rcpt-{{ $r->id }}" class="mt-4 grid grid-cols-3 gap-2">
-                        <p class="col-span-3 text-xs text-muted">Kwitansi {{ $r->code }}</p>
+                        <p class="col-span-3 text-xs text-muted">Kwitansi {{ $r->code }} · <span @class(['font-semibold', 'text-brand-600' => $r->is_final, 'text-amber-ink' => ! $r->is_final])>{{ $r->is_final ? 'Lunas' : 'Cicilan' }}</span> · @rupiah($r->paidAmount())@if ($r->voided_at) · <span class="text-rose-ink">dibatalkan</span>@endif</p>
                         <a href="{{ route('kasir.kwitansi', $r) }}" target="_blank" class="btn-soft w-full px-2" title="Cetak kwitansi {{ $r->code }}">
                             <svg class="h-4 w-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6 9V3h12v6M6 18H4a1 1 0 0 1-1-1v-6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v6a1 1 0 0 1-1 1h-2M6 14h12v7H6z"/></svg>
                             Cetak

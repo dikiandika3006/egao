@@ -5,6 +5,16 @@
     $visit = $invoice->visit;
     $branch = $receipt->branch;
 
+    // Kwitansi per pembayaran: cicilan (is_final = false) atau pelunasan. Kwitansi lama (amount kosong) = seluruh tagihan.
+    $legacy = $receipt->amount === null;
+    $paidNow = $receipt->paidAmount();
+    $nowPayments = $legacy ? $invoice->payments : $invoice->payments->where('receipt_id', $receipt->id);
+    $paidUpTo = $legacy ? (int) $invoice->total
+        : (int) $invoice->payments->filter(fn ($p) => $p->receipt_id && $p->receipt_id <= $receipt->id)->sum('amount')
+            + (int) $invoice->payments->whereNull('receipt_id')->sum('amount');
+    $remaining = max(0, (int) $invoice->total - $paidUpTo);
+    $receiptDate = $legacy ? ($invoice->paid_at ?? $receipt->created_at) : $receipt->created_at;
+
     // Logo dari Pengaturan → Aplikasi (fallback logo bawaan), disematkan base64 agar aman untuk Dompdf.
     $logoData = null;
     if (\App\Support\Settings::bool('receipt_show_logo')) {
@@ -52,8 +62,9 @@
             </td>
             <td class="r" style="vertical-align: top">
                 <b style="font-size: 13px">KWITANSI</b><br>
+                @unless ($receipt->is_final)<b style="font-size: 9px; color: #7b6217">PEMBAYARAN SEBAGIAN</b><br>@endunless
                 <span class="muted">No.</span> {{ $receipt->code }}<br>
-                <span class="muted">{{ $invoice->paid_at?->translatedFormat('j F Y H.i') }}</span>
+                <span class="muted">{{ $receiptDate?->translatedFormat('j F Y H.i') }}</span>
             </td>
         </tr>
     </table>
@@ -93,11 +104,27 @@
         @if ($invoice->discount)
             <tr><td class="r muted">Diskon ({{ $invoice->discount_reason }})</td><td class="r">−{{ Format::rupiah($invoice->discount) }}</td></tr>
         @endif
-        <tr class="total"><td class="r">Total dibayar</td><td class="r">{{ Format::rupiah($invoice->total) }}</td></tr>
-        <tr><td class="r muted">Metode</td><td class="r">{{ $invoice->payments->map(fn ($p) => Payment::METHODS[$p->method] ?? $p->method)->unique()->implode(', ') }}</td></tr>
+        @if ($legacy || ($receipt->is_final && $paidNow === (int) $invoice->total))
+            <tr class="total"><td class="r">Total dibayar</td><td class="r">{{ Format::rupiah($invoice->total) }}</td></tr>
+        @else
+            <tr><td class="r muted">Total tagihan</td><td class="r">{{ Format::rupiah($invoice->total) }}</td></tr>
+            @if ($paidUpTo - $paidNow > 0)
+                <tr><td class="r muted">Dibayar sebelumnya</td><td class="r">{{ Format::rupiah($paidUpTo - $paidNow) }}</td></tr>
+            @endif
+            <tr class="total"><td class="r">Dibayar kali ini</td><td class="r">{{ Format::rupiah($paidNow) }}</td></tr>
+            <tr><td class="r muted">{{ $remaining > 0 ? 'Sisa tagihan (piutang)' : 'Sisa tagihan' }}</td><td class="r">{{ $remaining > 0 ? Format::rupiah($remaining) : 'LUNAS' }}</td></tr>
+        @endif
+        {{-- Multi alat bayar: rincian per metode bila lebih dari satu baris. --}}
+        @if (! $legacy && $nowPayments->count() > 1)
+            @foreach ($nowPayments as $p)
+                <tr><td class="r muted">{{ Payment::METHODS[$p->method] ?? $p->method }}</td><td class="r">{{ Format::rupiah($p->amount) }}</td></tr>
+            @endforeach
+        @else
+            <tr><td class="r muted">Metode</td><td class="r">{{ $nowPayments->map(fn ($p) => Payment::METHODS[$p->method] ?? $p->method)->unique()->implode(', ') }}</td></tr>
+        @endif
     </table>
 
-    <div class="box">Terbilang: {{ ucfirst(Format::terbilang($invoice->total)) }} rupiah</div>
+    <div class="box">Terbilang: {{ ucfirst(Format::terbilang($paidNow)) }} rupiah</div>
 
     {{-- Tanda tangan: Dokter (bila ada pemeriksaan) dan Petugas (= pengguna yang mencetak); pesan penutup di bawahnya. --}}
     <table style="margin-top: 26px">

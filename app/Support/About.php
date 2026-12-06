@@ -69,8 +69,9 @@ class About
             'title' => 'Kasir & kwitansi',
             'rules' => [
                 'Diskon diberikan dokter penanggung jawab saat pemeriksaan, wajib beralasan, dan dibatasi persentase di Pengaturan. Admin/Asisten yang diizinkan memeriksa boleh memberi diskon di pemeriksaan dengan batas yang sama; di Kasir mereka hanya mencatat pembayaran dan mencetak kwitansi. Owner boleh memberi diskon di Kasir tanpa batas sebelum ada pembayaran.',
-                'Pembayaran boleh sebagian. Kunjungan baru Selesai setelah tagihan lunas.',
-                'Kwitansi terbit saat lunas, bernomor urut per cabang mulai dari "nomor awal kwitansi" di pengaturan cabang.',
+                'Pembayaran boleh sebagian dan boleh memakai beberapa alat bayar sekaligus (mis. tunai + QRIS). Totalnya tidak boleh melebihi sisa tagihan. Kunjungan Selesai setelah tagihan lunas atau dijadikan piutang.',
+                'Piutang: pasien boleh pulang belum lunas lewat tombol "Jadikan piutang" (bayar sebagian atau Rp0, dengan jatuh tempo & catatan opsional), oleh pengguna berizin Edit Kasir. Sisa tagihan dari hari sebelumnya juga terhitung piutang. Fee dokter tidak menunggu pelunasan.',
+                'Setiap penerimaan pembayaran menerbitkan satu kwitansi, bernomor urut per cabang mulai dari "nomor awal kwitansi" di pengaturan cabang: kwitansi "Pembayaran sebagian" untuk cicilan dan kwitansi biasa untuk pelunasan.',
                 'Metode bayar yang tampil di kasir mengikuti pengaturan Owner.',
             ],
         ],
@@ -140,6 +141,14 @@ class About
     ];
 
     public const CHANGELOG = [
+        [
+            'date' => '6 Desember 2026',
+            'changes' => [
+                'Kasir: multi alat bayar. Satu pembayaran bisa dibagi ke beberapa metode lewat "+ Tambah alat bayar", mis. Rp100.000 tunai + Rp200.000 QRIS. Kembalian dihitung dari bagian tunai, dan rincian per metode tercetak di kwitansi.',
+                'Kasir: tombol "Jadikan piutang" untuk pasien yang pulang belum lunas (bayar sebagian atau Rp0), dengan jatuh tempo dan catatan opsional. Kunjungan langsung selesai dan tagihan langsung pindah ke tab Piutang. Di tab itu piutang diurutkan menurut jatuh tempo, ada penanda "Lewat jatuh tempo", dan jatuh tempo/catatan bisa diubah.',
+                'Kasir: kwitansi kini terbit di setiap pembayaran. Cicilan mendapat kwitansi "Pembayaran sebagian" berisi total tagihan, dibayar sebelumnya, dibayar kali ini, dan sisa piutang. Laporan pembayaran menampilkan nomor kwitansi per pembayaran.',
+            ],
+        ],
         [
             'date' => '5 Desember 2026',
             'changes' => [

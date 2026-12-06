@@ -21,11 +21,15 @@ class Invoice extends Model
 
     protected $fillable = [
         'visit_id', 'patient_id', 'buyer_name', 'branch_id', 'subtotal', 'discount', 'discount_reason', 'total', 'paid', 'status', 'paid_at',
+        'receivable_at', 'receivable_due', 'receivable_note',
     ];
 
     protected function casts(): array
     {
-        return ['paid_at' => 'datetime', 'stock_posted_at' => 'datetime', 'materials_posted' => 'array'];
+        return [
+            'paid_at' => 'datetime', 'stock_posted_at' => 'datetime', 'materials_posted' => 'array',
+            'receivable_at' => 'datetime', 'receivable_due' => 'date',
+        ];
     }
 
     /** Stok obat/barang berkurang saat tagihan lunas, kembali bila tagihan lunas dibatalkan; bahan resep tindakan ikut kembali saat batal. */
@@ -92,6 +96,27 @@ class Invoice extends Model
     public function receipts(): HasMany
     {
         return $this->hasMany(Receipt::class);
+    }
+
+    /** Piutang: belum lunas dan sudah dijadikan piutang di kasir, atau sisa tagihan dari hari sebelumnya. */
+    public function isReceivable(): bool
+    {
+        return in_array($this->status, [self::STATUS_UNPAID, self::STATUS_PARTIAL], true)
+            && ($this->receivable_at !== null || $this->created_at?->lt(today()));
+    }
+
+    /** Piutang yang melewati jatuh tempo. */
+    public function isOverdue(): bool
+    {
+        return $this->isReceivable() && $this->receivable_due !== null && $this->receivable_due->lt(today());
+    }
+
+    /** Kwitansi pelunasan (yang ditampilkan di daftar kasir); tanpa pelunasan = kwitansi terakhir. */
+    public function mainReceipt(): ?Receipt
+    {
+        $receipts = $this->receipts->whereNull('voided_at')->sortByDesc('id');
+
+        return $receipts->firstWhere('is_final', true) ?? $receipts->first();
     }
 
     public function outstanding(): int

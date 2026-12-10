@@ -39,7 +39,7 @@ class Stok extends Component
     public const READ_ACTIONS = ['setTab', 'export', 'exportPosition', 'cancelPurchaseEdit', 'closeCancelPurchase'];
 
     /** Aksi master barang mengikuti izin menu "Master barang". */
-    private const ITEM_ACTIONS = ['newItem', 'editItem', 'saveItem'];
+    private const ITEM_ACTIONS = ['newItem', 'editItem', 'saveItem', 'askDeleteItem', 'closeDeleteItem', 'deleteItem'];
 
     protected function menuKey(?string $method = null): string
     {
@@ -108,6 +108,9 @@ class Stok extends Component
 
     public array $itemForm = [];
 
+    /** Barang yang akan dihapus (konfirmasi / peringatan sudah dipakai). */
+    public ?int $deletingItemId = null;
+
     // Form pembelian
     public array $purchase = [];
 
@@ -172,6 +175,7 @@ class Stok extends Component
     {
         $i = $this->items()->findOrFail($id);
         $this->editingId = $i->id;
+        $this->deletingItemId = null;
         $this->itemForm = [
             'code' => $i->code, 'name' => $i->name, 'category' => $i->category, 'unit' => $i->unit,
             'buy_price' => (int) $i->buy_price, 'sell_price' => $i->sell_price !== null ? (int) $i->sell_price : null,
@@ -211,6 +215,63 @@ class Stok extends Component
         AuditLog::record($this->editingId ? 'stok.barang.updated' : 'stok.barang.created', $item, $item->only(['code', 'sell_price', 'buy_price']));
         $this->showItemForm = false;
         $this->toast('Barang tersimpan.');
+    }
+
+    /**
+     * Tempat barang sudah dipakai; barang yang dipakai tidak boleh dihapus (cukup dinonaktifkan).
+     *
+     * @return list<string>
+     */
+    public static function itemUsages(Item $item): array
+    {
+        $count = fn (string $table) => DB::table($table)->where('item_id', $item->id)->count();
+        $usages = [];
+
+        if ($n = (int) DB::table('item_stocks')->where('item_id', $item->id)->where('quantity', '!=', 0)->count()) {
+            $usages[] = "Stok masih ada di {$n} cabang";
+        }
+        foreach ([
+            'stock_movements' => 'mutasi stok (kartu stok)',
+            'purchase_items' => 'baris pembelian',
+            'invoice_items' => 'baris tagihan / kwitansi kasir',
+            'prescriptions' => 'resep rekam medis',
+            'procedure_materials' => 'resep bahan tindakan',
+        ] as $table => $label) {
+            if ($n = $count($table)) {
+                $usages[] = "{$n} {$label}";
+            }
+        }
+
+        return $usages;
+    }
+
+    public function askDeleteItem(int $id): void
+    {
+        $this->deletingItemId = $this->items()->findOrFail($id)->id;
+    }
+
+    public function closeDeleteItem(): void
+    {
+        $this->deletingItemId = null;
+    }
+
+    public function deleteItem(): void
+    {
+        $item = $this->items()->findOrFail($this->deletingItemId);
+        if ($usages = static::itemUsages($item)) {
+            $this->addError('deleteItem', 'Barang tidak bisa dihapus karena sudah dipakai: '.implode(', ', $usages).'.');
+
+            return;
+        }
+
+        DB::transaction(function () use ($item) {
+            DB::table('item_stocks')->where('item_id', $item->id)->delete();
+            DB::table('item_usage_balances')->where('item_id', $item->id)->delete();
+            $item->delete();
+        });
+        AuditLog::record('stok.barang.deleted', null, $item->only(['id', 'code', 'name']));
+        $this->deletingItemId = null;
+        $this->toast("Barang {$item->name} dihapus.");
     }
 
     /** Saran harga jual = harga beli × (1 + margin barang, atau margin bawaan), dibulatkan ke atas Rp500. */
@@ -715,6 +776,8 @@ class Stok extends Component
             'stockValue' => (int) $allItems->sum(fn (Item $i) => $i->stocks->sum(fn ($s) => max(0, $s->quantity) * $s->avg_cost)),
             // Menu sidebar sudah memisahkan tab; di halaman hanya tampil tab milik menu yang sama (Pembelian ↔ Pemakaian & opname).
             'canOpname' => Access::can('stok', 'edit'),
+            'delItem' => $delItem = $this->deletingItemId ? $this->items()->find($this->deletingItemId) : null,
+            'usages' => $delItem ? static::itemUsages($delItem) : [],
             'tabs' => array_filter($tabs, fn ($k) => self::TAB_MENUS[$k] === self::TAB_MENUS[$this->tab], ARRAY_FILTER_USE_KEY),
         ];
 

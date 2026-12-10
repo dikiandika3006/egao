@@ -539,7 +539,7 @@ class Faq
         [
             'group' => 'Stok & lab',
             'q' => 'Bagaimana mencatat obat atau bahan baru dan pembelian stok?',
-            'a' => 'Barang baru ditambah di Master data › Master barang (kategori, satuan, harga beli/jual, stok minimum; centang "Dijual ke pasien" bila boleh dijual). Pembelian dicatat di Manajemen stok › Pembelian & opname, tab Pembelian, untuk barang masuk dari supplier: stok cabang bertambah, harga beli terakhir diperbarui, dan totalnya otomatis tercatat di Pengeluaran kategori "Pembelian obat & bahan". Owner di "Semua cabang" memilih "Cabang penerima" di form.',
+            'a' => 'Barang baru ditambah di Master data › Master barang (kategori, satuan, harga beli/jual, stok minimum; centang "Dijual ke pasien" bila boleh dijual). Pembelian dicatat di Manajemen stok › Pembelian & opname, tab Pembelian, untuk barang masuk dari supplier: stok cabang bertambah, harga beli terakhir diperbarui, dan totalnya otomatis tercatat di Pengeluaran kategori "Pembelian obat & bahan". Owner di "Semua cabang" memilih "Cabang penerima" di form. Tombol "Hapus" di tiap baris hanya menghapus barang yang belum pernah dipakai; bila sudah dipakai (masih ada stok, mutasi, pembelian, tagihan, resep, atau resep bahan tindakan) muncul peringatan tempat pemakaiannya, dan barang cukup dinonaktifkan lewat Ubah.',
             'where' => 'Master barang / Manajemen stok › Pembelian & opname',
             'roles' => 'Owner',
             'tags' => 'stok obat bahan alat beli pembelian supplier barang masuk',

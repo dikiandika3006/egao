@@ -67,7 +67,8 @@
                             <td class="text-right">@rupiah($i->buy_price)</td>
                             <td class="text-right">{!! $i->sell_price !== null ? e(\App\Support\Format::rupiah($i->sell_price)) : '<span class="text-xs text-muted">tidak dijual</span>' !!}
                                 @if ($i->sell_price !== null && $i->buy_price > 0)<span class="block text-[11px] text-muted">margin {{ round(($i->sell_price - $i->buy_price) * 100 / $i->buy_price) }}%</span>@endif</td>
-                            <td class="pr-5 text-right">@if ($canEdit)<button type="button" wire:click="editItem({{ $i->id }})" class="link-arrow">Ubah</button>@endif</td>
+                            <td class="whitespace-nowrap pr-5 text-right">@if ($canEdit)<button type="button" wire:click="editItem({{ $i->id }})" class="link-arrow">Ubah</button>
+                                <button type="button" wire:click="askDeleteItem({{ $i->id }})" class="ml-3 text-sm font-medium text-rose-ink hover:underline">Hapus</button>@endif</td>
                         </tr>
                     @empty
                         <tr><td colspan="{{ 6 + $branches->count() }}" class="py-12 text-center text-muted">Belum ada barang. Tambahkan obat, bahan, atau alat.</td></tr>
@@ -420,6 +421,32 @@
                 </div>
             </form>
         </div>
+    @endif
+
+    @if ($delItem)
+        <x-modal title="Hapus barang" close="closeDeleteItem">
+            <div class="space-y-4">
+                <p class="text-sm"><span class="font-semibold">{{ $delItem->name }}</span> <span class="text-muted">· {{ $delItem->code }}</span></p>
+                @if ($usages)
+                    <div class="rounded-xl border border-rose-ink/30 bg-rose-soft p-4 text-sm text-rose-ink">
+                        <p class="font-semibold">Barang ini tidak boleh dihapus karena sudah dipakai di:</p>
+                        <ul class="mt-2 list-disc space-y-1 pl-5">@foreach ($usages as $u)<li>{{ $u }}</li>@endforeach</ul>
+                        <p class="mt-3">Agar tidak muncul lagi di pilihan, ubah barang lalu hilangkan centang <span class="font-semibold">Aktif</span>.</p>
+                    </div>
+                    <div class="flex justify-end gap-2">
+                        <button type="button" wire:click="closeDeleteItem" class="btn-ghost">Tutup</button>
+                        <button type="button" wire:click="editItem({{ $delItem->id }})" class="btn-soft">Ubah / nonaktifkan</button>
+                    </div>
+                @else
+                    <p class="text-sm text-muted">Barang belum pernah dipakai (tanpa stok, mutasi, pembelian, tagihan, resep). Hapus permanen?</p>
+                    <x-error for="deleteItem" />
+                    <div class="flex justify-end gap-2">
+                        <button type="button" wire:click="closeDeleteItem" class="btn-ghost">Tidak jadi</button>
+                        <button type="button" wire:click="deleteItem" class="btn-primary bg-rose-ink hover:bg-rose-ink/90">Hapus barang</button>
+                    </div>
+                @endif
+            </div>
+        </x-modal>
     @endif
 
     @if ($showOpnameImport && $canOpname)

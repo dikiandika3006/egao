@@ -142,6 +142,12 @@ class About
 
     public const CHANGELOG = [
         [
+            'date' => '10 Desember 2026',
+            'changes' => [
+                'Master barang: tombol "Hapus" di tiap barang. Barang yang sudah dipakai (stok, mutasi, pembelian, tagihan, resep, resep bahan tindakan) tidak bisa dihapus; muncul peringatan berisi tempat pemakaiannya dan saran menonaktifkan barang.',
+            ],
+        ],
+        [
             'date' => '6 Desember 2026',
             'changes' => [
                 'Kasir: multi alat bayar. Satu pembayaran bisa dibagi ke beberapa metode lewat "+ Tambah alat bayar", mis. Rp100.000 tunai + Rp200.000 QRIS. Kembalian dihitung dari bagian tunai, dan rincian per metode tercetak di kwitansi.',

@@ -292,7 +292,7 @@
             <section class="card mt-4 overflow-x-auto">
                 <table class="w-full min-w-[760px] text-left text-sm">
                     <thead class="bg-canvas/70 text-[10px] font-medium text-muted uppercase">
-                        <tr><th class="py-3 pl-5">Waktu</th>@if ($branches->count() > 1)<th>Cabang</th>@endif<th>Barang</th><th>Jenis</th><th class="text-right">Jumlah</th><th>Keterangan</th><th class="pr-5">Oleh</th></tr>
+                        <tr><th class="py-3 pl-5">Waktu</th>@if ($branches->count() > 1)<th>Cabang</th>@endif<th>Barang</th><th>Jenis</th><th class="pr-6 text-right">Jumlah</th><th class="pr-4">Keterangan</th><th class="pr-5 whitespace-nowrap">Oleh</th></tr>
                     </thead>
                     <tbody>
                         @forelse ($movements as $m)
@@ -301,9 +301,9 @@
                                 @if ($branches->count() > 1)<td class="text-[13px]">{{ $m->branch->shortName() }}</td>@endif
                                 <td class="text-[13px]"><button type="button" wire:click="$set('cardItem', '{{ $m->item_id }}')" class="text-left hover:text-brand-600 hover:underline" title="Lihat kartu stok barang ini">{{ $m->item->name }}</button></td>
                                 <td class="text-[13px]">{{ $m->typeLabel() }}</td>
-                                <td @class(['text-right font-semibold', 'text-brand-600' => $m->quantity > 0, 'text-rose-ink' => $m->quantity < 0])>{{ $m->quantity > 0 ? '+' : '' }}{{ $m->quantity }}</td>
-                                <td class="text-[12px] text-muted">{{ $m->note }}</td>
-                                <td class="pr-5 text-[12px] text-muted">{{ $m->user?->name ?? '—' }}</td>
+                                <td @class(['pr-6 text-right font-semibold', 'text-brand-600' => $m->quantity > 0, 'text-rose-ink' => $m->quantity < 0])>{{ $m->quantity > 0 ? '+' : '' }}{{ $m->quantity }}</td>
+                                <td class="pr-4 text-[12px] text-muted">{{ $m->note }}</td>
+                                <td class="pr-5 text-[12px] whitespace-nowrap text-muted">{{ $m->user?->name ?? '—' }}</td>
                             </tr>
                         @empty
                             <tr><td colspan="7" class="py-12 text-center text-muted">Belum ada mutasi di periode ini.</td></tr>
@@ -321,22 +321,22 @@
             <section class="card mt-4 overflow-x-auto">
                 <table class="w-full min-w-[720px] text-left text-sm">
                     <thead class="bg-canvas/70 text-[10px] font-medium text-muted uppercase">
-                        <tr><th class="py-3 pl-5">Waktu</th><th>Jenis</th><th>Keterangan</th><th class="text-right">Masuk</th><th class="text-right">Keluar</th><th class="text-right">Saldo</th><th class="pr-5">Oleh</th></tr>
+                        <tr><th class="py-3 pl-5">Waktu</th><th>Jenis</th><th class="pr-4">Keterangan</th><th class="w-20 text-right">Masuk</th><th class="w-20 text-right">Keluar</th><th class="w-24 pr-6 text-right">Saldo</th><th class="pr-5 whitespace-nowrap">Oleh</th></tr>
                     </thead>
                     <tbody>
                         <tr class="border-b border-line bg-canvas/40">
                             <td class="py-2.5 pl-5 text-[13px]" colspan="5">Saldo awal</td>
-                            <td class="text-right font-semibold">{{ $card['opening'] }}</td><td></td>
+                            <td class="pr-6 text-right font-semibold">{{ $card['opening'] }}</td><td></td>
                         </tr>
                         @forelse ($card['rows'] as $r)
                             <tr class="border-b border-line last:border-0">
                                 <td class="py-2.5 pl-5 text-[13px] whitespace-nowrap">{{ $r['m']->occurred_at->translatedFormat('j M Y, H.i') }}</td>
                                 <td class="text-[13px]">{{ $r['m']->typeLabel() }}</td>
-                                <td class="text-[12px] text-muted">{{ $r['m']->note }}</td>
+                                <td class="pr-4 text-[12px] text-muted">{{ $r['m']->note }}</td>
                                 <td class="text-right text-brand-600">{{ $r['m']->quantity > 0 ? $r['m']->quantity : '' }}</td>
                                 <td class="text-right text-rose-ink">{{ $r['m']->quantity < 0 ? -$r['m']->quantity : '' }}</td>
-                                <td class="text-right font-semibold">{{ $r['balance'] }}</td>
-                                <td class="pr-5 text-[12px] text-muted">{{ $r['m']->user?->name ?? '—' }}</td>
+                                <td @class(['pr-6 text-right font-semibold', 'text-rose-ink' => $r['balance'] < 0])>{{ $r['balance'] }}</td>
+                                <td class="pr-5 text-[12px] whitespace-nowrap text-muted">{{ $r['m']->user?->name ?? '—' }}</td>
                             </tr>
                         @empty
                             <tr><td colspan="7" class="py-10 text-center text-muted">Tidak ada mutasi di periode ini.</td></tr>

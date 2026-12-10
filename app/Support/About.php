@@ -145,6 +145,7 @@ class About
             'date' => '10 Desember 2026',
             'changes' => [
                 'Master barang: tombol "Hapus" di tiap barang. Barang yang sudah dipakai (stok, mutasi, pembelian, tagihan, resep, resep bahan tindakan) tidak bisa dihapus; muncul peringatan berisi tempat pemakaiannya dan saran menonaktifkan barang.',
+                'Stok: membatalkan atau mengurangi pembelian kini ikut mengeluarkan harganya dari HPP rata-rata. Bila stok jadi habis, HPP kembali 0, sehingga opname sesudahnya tidak lagi memunculkan nilai persediaan dari pembelian yang sudah batal. Baris "Batal pembelian" di Kartu stok tidak lagi tampil sebelum pembeliannya. Data lama dikoreksi otomatis saat Update database. Kolom Saldo dan Oleh di Kartu stok dirapikan.',
             ],
         ],
         [

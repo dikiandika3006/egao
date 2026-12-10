@@ -555,7 +555,7 @@ class Faq
         [
             'group' => 'Stok & lab',
             'q' => 'Bagaimana mencatat pemakaian bahan atau stock opname?',
-            'a' => 'Manajemen stok › Pembelian & opname › tab "Pemakaian & opname". "Pemakaian klinik" mengurangi stok bahan yang terpakai untuk tindakan (tidak boleh melebihi stok). "Stok opname": masukkan jumlah stok fisik di rak beserta keterangan; selisihnya dicatat sebagai penyesuaian. Keduanya tidak menambah pengeluaran (uangnya sudah tercatat saat pembelian). Riwayat semua keluar-masuk barang ada di menu Kartu stok.',
+            'a' => 'Manajemen stok › Pembelian & opname › tab "Pemakaian & opname". "Pemakaian klinik" mengurangi stok bahan yang terpakai untuk tindakan (tidak boleh melebihi stok). "Stok opname": masukkan jumlah stok fisik di rak beserta keterangan; selisihnya dicatat sebagai penyesuaian. Keduanya tidak menambah pengeluaran (uangnya sudah tercatat saat pembelian). Riwayat semua keluar-masuk barang ada di menu Kartu stok; baris opname berjenis "Penyesuaian" dengan keterangan diawali "Opname:". Opname memakai HPP rata-rata barang yang sudah ada; bila pembeliannya dibatalkan sampai stok habis, HPP kembali 0 sehingga nilai persediaan hasil opname Rp0 sampai ada pembelian baru berharga.',
             'where' => 'Manajemen stok › Pembelian & opname',
             'roles' => 'Owner',
             'tags' => 'pemakaian opname hitung stok mutasi',

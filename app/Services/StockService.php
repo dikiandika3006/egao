@@ -52,6 +52,8 @@ class StockService
                 $cost = (int) ($attrs['unit_cost'] ?? 0);
                 $base = max(0, (int) $row->quantity);
                 $avg = (int) round((($base * $avg) + ($delta * $cost)) / max(1, $base + $delta));
+            } elseif ($type === 'masuk' && $delta < 0) {
+                $avg = static::avgAfterReversal((int) $row->quantity, $avg, $delta, (int) ($attrs['unit_cost'] ?? $avg));
             }
 
             DB::table('item_stocks')->where($key)->update(['quantity' => $newQty, 'avg_cost' => $avg]);
@@ -68,6 +70,20 @@ class StockService
                 'occurred_at' => $attrs['occurred_at'] ?? now(),
             ]);
         });
+    }
+
+    /**
+     * HPP setelah pembelian dibatalkan/dikurangi: nilai barang yang dibalik dikeluarkan dari rata-rata.
+     * Stok habis (≤ 0) → HPP 0, agar opname berikutnya tidak memakai harga pembelian yang sudah batal.
+     */
+    public static function avgAfterReversal(int $qty, int $avg, int $delta, int $cost): int
+    {
+        $newQty = $qty + $delta;
+        if ($newQty <= 0) {
+            return 0;
+        }
+
+        return max(0, (int) round(((max(0, $qty) * $avg) + ($delta * $cost)) / $newQty));
     }
 
     /**
@@ -126,7 +142,7 @@ class StockService
      * pada tanggal baru, lalu baris lama dibalik sebagai 'masuk' bernilai negatif pada tanggal lama. Dengan begitu
      * nilai beli di Laporan jual-beli tetap tepat per periode. Penambahan dicatat lebih dulu agar pengecekan stok
      * memakai saldo bersih; bila stok sudah terpakai/terjual sehingga koreksi membuat stok minus, edit ditolak.
-     * Catatan: HPP rata-rata (avg_cost) tidak dihitung ulang ke belakang.
+     * HPP rata-rata (avg_cost): nilai baris lama dikeluarkan dari rata-rata (lihat avgAfterReversal), tanpa hitung ulang ke belakang.
      *
      * @param  list<array{item_id:int, quantity:int, unit_cost:int}>  $lines
      */
@@ -236,10 +252,18 @@ class StockService
     /** 'masuk' bernilai negatif pada tanggal pembelian lama; pesan jelas bila stok sudah terpakai. */
     private function reversePurchaseLine(Purchase $purchase, $line, string $note): void
     {
+        // Tetap di tanggal pembelian, tetapi tidak lebih awal dari baris masuk aslinya (agar saldo berjalan tidak minus).
+        $at = $purchase->date->copy()->setTimeFrom(now());
+        $original = StockMovement::where('purchase_id', $purchase->id)->where('item_id', $line->item_id)
+            ->where('branch_id', $purchase->branch_id)->where('quantity', '>', 0)->max('occurred_at');
+        if ($original && $at->lt($original)) {
+            $at = \Illuminate\Support\Carbon::parse($original);
+        }
+
         try {
             $this->move($line->item_id, $purchase->branch_id, -(int) $line->quantity, 'masuk', [
                 'unit_cost' => (int) $line->unit_cost, 'purchase_id' => $purchase->id,
-                'occurred_at' => $purchase->date->copy()->setTimeFrom(now()), 'note' => $note,
+                'occurred_at' => $at, 'note' => $note,
             ]);
         } catch (ValidationException) {
             $item = $line->item;

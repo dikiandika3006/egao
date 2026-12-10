@@ -863,7 +863,10 @@ class Exam extends Component
 
         $this->savedHash = $this->formHash();
 
-        session()->flash('status', 'Rekam medis tersimpan dan tagihan terkirim ke kasir '.$this->visit->branch->name.'.');
+        $paidZero = $this->visit->fresh('invoice')->invoice?->status === \App\Models\Invoice::STATUS_PAID;
+        session()->flash('status', $paidZero
+            ? 'Rekam medis tersimpan. Tagihan Rp0 (garansi) langsung lunas, kwitansi bisa dicetak di Kasir.'
+            : 'Rekam medis tersimpan dan tagihan terkirim ke kasir '.$this->visit->branch->name.'.');
 
         return $this->redirectRoute('rekam-medis', navigate: true);
     }
@@ -952,7 +955,9 @@ class Exam extends Component
         $this->editingBilling = false;
         $this->savedHash = $this->formHash();
         unset($this->visit, $this->billingEditable, $this->canEditSentBilling, $this->canEditPrice, $this->canGiveDiscount);
-        $this->dispatch('toast', message: 'Tagihan diperbarui. Kasir melihat total terbaru.');
+        $this->dispatch('toast', message: $this->visit->invoice?->status === \App\Models\Invoice::STATUS_PAID
+            ? 'Tagihan Rp0 (garansi) langsung lunas, kwitansi bisa dicetak di Kasir.'
+            : 'Tagihan diperbarui. Kasir melihat total terbaru.');
     }
 
     public function saveCorrection(ExamService $exam): void

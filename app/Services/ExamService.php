@@ -123,6 +123,7 @@ class ExamService
 
             $invoice = $this->persistBilling($visit, $data['procedures'], Invoice::STATUS_UNPAID, $data['prescriptions'] ?? [], $this->discountFrom($visit, $data), $data['goods'] ?? []);
             $this->syncAssistant($visit, $data);
+            $invoice->fresh()->settleIfZero();
 
             AuditLog::record('tagihan.diubah_setelah_kirim', $invoice, [
                 'total_lama' => $before,
@@ -177,6 +178,7 @@ class ExamService
             $this->snapshot($record->fresh(), 'Dikirim ke kasir');
 
             $visit->update(['status' => VisitStatus::MenungguPembayaran, 'sent_to_cashier_at' => now()]);
+            $invoice->fresh()->settleIfZero();
             $this->syncFollowUp($visit, $record->fresh());
 
             AuditLog::record('rekam_medis.kirim_kasir', $visit, ['invoice_id' => $invoice->id, 'total' => $invoice->total]);

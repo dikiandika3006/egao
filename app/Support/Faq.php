@@ -456,6 +456,14 @@ class Faq
         ],
         [
             'group' => 'Kasir',
+            'q' => 'Bagaimana mencatat perawatan garansi (Rp0)?',
+            'a' => 'Saat pemeriksaan, pilih tindakan "Garansi perawatan" (kategori Pemeriksaan, berlaku untuk semua departemen: tambal, cabut, gigi palsu, dll). Tarifnya terkunci Rp0. Tindakan ini tanpa bagi hasil dokter, tanpa fee asisten, dan tanpa biaya admin. Bila tagihannya Rp0, tagihan langsung lunas begitu dikirim ke kasir, dan kwitansi Rp0 bisa dicetak dari tab Lunas di Kasir. Bila pasien juga membeli obat/barang, tagihan obat dibayar seperti biasa. Tagihan yang menjadi Rp0 di Kasir (mis. setelah barang dihapus atau diskon penuh) juga langsung lunas.',
+            'where' => 'Rekam medis › Pemeriksaan, Kasir',
+            'roles' => 'Dokter, Admin, Owner',
+            'tags' => 'garansi gratis rp0 nol 0 nota kwitansi perawatan ulang tambal lepas',
+        ],
+        [
+            'group' => 'Kasir',
             'q' => 'Di mana melihat piutang / cicilan pasien?',
             'a' => 'Bila pasien pulang belum lunas, buka tagihannya di Kasir. Isi pembayaran yang diterima sekarang (boleh Rp0), lalu buka "Jadikan piutang". Isi jatuh tempo dan catatan bila perlu (keduanya opsional), lalu tekan "Simpan sebagai piutang". Kunjungan menjadi selesai dan tagihan pindah ke tab "Piutang". Bila ada pembayaran, kwitansi "Pembayaran sebagian" terbit. Tab Piutang juga memuat sisa tagihan dari hari sebelumnya. Isinya: tanggal, umur (hari), yang sudah dibayar, jatuh tempo (merah bila lewat), catatan, dan total piutang. Urutannya mulai dari jatuh tempo terdekat. Untuk mencicil, klik tagihannya lalu tekan "Terima pembayaran". Tiap cicilan mendapat kwitansi sendiri, dan pelunasan mendapat kwitansi lunas. Jatuh tempo dan catatan bisa diubah di "Ubah jatuh tempo / catatan piutang". Hanya pengguna berizin Edit Kasir yang bisa menjadikan piutang. Fee dokter tidak menunggu pelunasan.',
             'where' => 'Kasir › Piutang',

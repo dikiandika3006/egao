@@ -219,7 +219,7 @@ class Kasir extends Component
 
         $paid = $invoice->paid + $amount;
         $done = $paid >= $invoice->total;
-        $receipt = $this->issueReceipt($invoice, $amount, $done);
+        $receipt = Receipts::issue($invoice, $amount, $done);
 
         foreach ($rows as $row) {
             $invoice->payments()->create([
@@ -331,7 +331,9 @@ class Kasir extends Component
         AuditLog::record('invoice.discount', $invoice, ['discount' => $invoice->discount, 'reason' => $invoice->discount_reason]);
 
         $this->pay['amount'] = $invoice->outstanding();
-        $this->toast('Diskon diterapkan.');
+        if (! $this->settleZero($invoice)) {
+            $this->toast('Diskon diterapkan.');
+        }
     }
 
     public function submitPayment(BranchContext $context): void
@@ -522,6 +524,7 @@ class Kasir extends Component
         $line->delete();
         $invoice->recalculate();
         $this->pay['amount'] = $invoice->fresh()->outstanding();
+        $this->settleZero($invoice);
     }
 
     /**
@@ -541,27 +544,20 @@ class Kasir extends Component
         $line->delete();
         $invoice->recalculate();
         $this->pay['amount'] = $invoice->fresh()->outstanding();
-        $this->toast('Biaya admin dihapus dari tagihan ini.');
+        if (! $this->settleZero($invoice)) {
+            $this->toast('Biaya admin dihapus dari tagihan ini.');
+        }
     }
 
-    /**
-     * FR-CTK-02: nomor kwitansi berurutan per cabang, mulai dari angka di pengaturan cabang.
-     * Satu kwitansi per penerimaan pembayaran: $amount = nominal yang dibayar, $final = tagihan lunas.
-     */
-    private function issueReceipt(Invoice $invoice, int $amount, bool $final): Receipt
+    /** Tagihan kunjungan yang menjadi Rp0 (garansi/diskon penuh) langsung lunas dengan kwitansi Rp0. */
+    private function settleZero(Invoice $invoice): bool
     {
-        $branch = $invoice->branch()->lockForUpdate()->first();
-        $last = (int) Receipt::where('branch_id', $branch->id)->max('number');
-        $number = max($last + 1, (int) $branch->receipt_start_number);
+        $receipt = DB::transaction(fn () => $invoice->fresh()->settleIfZero());
+        if ($receipt) {
+            $this->toast("Tagihan Rp0 langsung lunas. Kwitansi {$receipt->code} siap dicetak.");
+        }
 
-        return Receipt::create([
-            'invoice_id' => $invoice->id,
-            'branch_id' => $branch->id,
-            'number' => $number,
-            'code' => Receipts::code($branch->code, $number),
-            'amount' => $amount,
-            'is_final' => $final,
-        ]);
+        return (bool) $receipt;
     }
 
     /** Asisten pendamping kunjungan (dasar fee asisten di Gaji). Boleh diubah sebelum/sesudah lunas. */

@@ -135,6 +135,32 @@ class Invoice extends Model
         return $this;
     }
 
+    /**
+     * Tagihan kunjungan bertotal Rp0 (tindakan garansi / diskon penuh) tidak perlu dibayar: langsung lunas dengan
+     * kwitansi final Rp0 dan kunjungan selesai. Penjualan langsung tidak diproses. Panggil di dalam transaksi.
+     */
+    public function settleIfZero(): ?Receipt
+    {
+        if ($this->status !== self::STATUS_UNPAID || $this->visit_id === null || (int) $this->total !== 0
+            || (int) $this->paid !== 0 || $this->payments()->exists() || ! $this->items()->exists()) {
+            return null;
+        }
+
+        $receipt = \App\Support\Receipts::issue($this, 0, true);
+
+        if ($this->items()->where('fee_kind', InvoiceItem::FEE_REGISTRATION)->exists()) {
+            Patient::whereKey($this->visit->patient_id)->update(['registration_paid' => true]);
+        }
+
+        $this->update(['status' => self::STATUS_PAID, 'paid_at' => now()]);
+        $this->visit()->where('status', '!=', \App\Enums\VisitStatus::Selesai)
+            ->update(['status' => \App\Enums\VisitStatus::Selesai, 'completed_at' => now()]);
+
+        AuditLog::record('tagihan.lunas_rp0', $this, ['kwitansi' => $receipt->code]);
+
+        return $receipt;
+    }
+
     public function statusLabel(): string
     {
         return match ($this->status) {

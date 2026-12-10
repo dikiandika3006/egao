@@ -148,8 +148,13 @@
 
     <section class="card mt-6 overflow-hidden">
         <h2 class="px-5 pt-5 text-lg font-semibold lg:px-6">Riwayat perubahan</h2>
+        @php
+            // 3 tanggal terbaru tampil terbuka; sisanya dilipat per tanggal dan dipaginasi (sisi browser, data statis).
+            $recentLog = array_slice($changelog, 0, 3);
+            $olderPages = array_chunk(array_slice($changelog, 3), 10);
+        @endphp
         <div class="mt-3 divide-y divide-line">
-            @foreach ($changelog as $entry)
+            @foreach ($recentLog as $entry)
                 <div class="px-5 py-4 lg:px-6">
                     <p class="font-semibold">{{ $entry['date'] }}</p>
                     <ul class="mt-2 space-y-1.5 text-sm text-muted">
@@ -160,6 +165,41 @@
                 </div>
             @endforeach
         </div>
+
+        @if ($olderPages)
+            <div x-data="{ open: false, page: 0, pages: {{ count($olderPages) }} }" class="border-t border-line">
+                <button type="button" class="btn-ghost w-full justify-center py-3 text-sm" @click="open = !open">
+                    <span x-text="open ? 'Sembunyikan riwayat lama' : 'Lihat riwayat lama ({{ count($changelog) - 3 }} tanggal)'"></span>
+                </button>
+                <div x-show="open" x-cloak>
+                    @foreach ($olderPages as $i => $pageEntries)
+                        <div x-show="page === {{ $i }}" class="divide-y divide-line border-t border-line">
+                            @foreach ($pageEntries as $entry)
+                                <details class="group px-5 py-3 lg:px-6">
+                                    <summary class="flex cursor-pointer list-none items-center justify-between gap-3">
+                                        <span class="font-semibold">{{ $entry['date'] }}</span>
+                                        <span class="flex items-center gap-2 text-xs text-muted">{{ count($entry['changes']) }} perubahan
+                                            <span class="transition group-open:rotate-180">▾</span></span>
+                                    </summary>
+                                    <ul class="mt-2 space-y-1.5 text-sm text-muted">
+                                        @foreach ($entry['changes'] as $c)
+                                            <li class="flex gap-2"><span class="mt-2 h-1 w-1 shrink-0 rounded-full bg-muted"></span><span>{{ $c }}</span></li>
+                                        @endforeach
+                                    </ul>
+                                </details>
+                            @endforeach
+                        </div>
+                    @endforeach
+                    @if (count($olderPages) > 1)
+                        <div class="flex items-center justify-between border-t border-line px-5 py-3 text-sm lg:px-6">
+                            <button type="button" class="btn-soft" @click="page--" :disabled="page === 0" :class="page === 0 && 'opacity-40'">‹ Sebelumnya</button>
+                            <span class="text-muted">Halaman <span x-text="page + 1"></span> dari <span x-text="pages"></span></span>
+                            <button type="button" class="btn-soft" @click="page++" :disabled="page === pages - 1" :class="page === pages - 1 && 'opacity-40'">Berikutnya ›</button>
+                        </div>
+                    @endif
+                </div>
+            </div>
+        @endif
     </section>
 
     {{-- Backup & restore database: khusus Owner, dibuka dengan PIN (App\Livewire\BackupPanel) --}}

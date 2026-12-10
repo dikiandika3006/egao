@@ -132,6 +132,7 @@ class About
             'rules' => [
                 'Tarif tindakan bisa berupa range (minimal–maksimal) atau satu harga. Harga tindakan bertarif range wajib diisi manual saat tindakan (tidak terisi otomatis); kirim ke kasir ditolak bila belum diisi. Harga tindakan hanya boleh diubah Dokter, Owner, dan Admin/Asisten berizin Rekam medis › Edit + Keuangan saat pemeriksaan (atau lewat Mode edit selama tagihan belum dibayar): di dalam range bebas, di atas maksimal boleh (tercatat di audit), di bawah minimal hanya bila dicentang "Tidak selesai" (atau tindakan bertanda "harga boleh di bawah standar") dengan alasan wajib. Tindakan bertarif terkunci tidak bisa diubah. Potongan harga lain hanya lewat diskon Kasir.',
                 'Biaya admin ditagih di setiap tagihan pemeriksaan yang ada tindakannya (bukan penjualan langsung, tindakan Rp0/garansi, atau cicilan); pasien baru ditambah biaya pendaftaran sekali. Keduanya tidak masuk bagi hasil.',
+                'Tindakan "Garansi perawatan" bertarif Rp0 terkunci, tanpa bagi hasil dokter dan fee asisten. Tagihan kunjungan bertotal Rp0 langsung lunas dengan kwitansi Rp0.',
                 'Bagi hasil dokter dihitung saat tindakan dikirim ke kasir (tidak menunggu lunas), dari harga setelah diskon dikurangi biaya modal, bahan resep, dan lab. Kenaikan/penurunan harga tercatat di jejak audit.',
                 'Uang duduk dokter per shift hadir (ditandai Owner di Jadwal): kotor tindakan shift di bawah ambang → uang duduk dan fee shift itu 0; sama/lebih → fee %.',
                 'Bahan resep tindakan memotong stok tiap genap 1 satuan; pecahan disimpan sebagai saldo pemakaian.',
@@ -144,8 +145,15 @@ class About
         [
             'date' => '10 Desember 2026',
             'changes' => [
-                'Master barang: tombol "Hapus" di tiap barang. Barang yang sudah dipakai (stok, mutasi, pembelian, tagihan, resep, resep bahan tindakan) tidak bisa dihapus; muncul peringatan berisi tempat pemakaiannya dan saran menonaktifkan barang.',
                 'Stok: membatalkan atau mengurangi pembelian kini ikut mengeluarkan harganya dari HPP rata-rata. Bila stok jadi habis, HPP kembali 0, sehingga opname sesudahnya tidak lagi memunculkan nilai persediaan dari pembelian yang sudah batal. Baris "Batal pembelian" di Kartu stok tidak lagi tampil sebelum pembeliannya. Data lama dikoreksi otomatis saat Update database. Kolom Saldo dan Oleh di Kartu stok dirapikan.',
+                'Master barang: tombol "Hapus" di tiap barang. Barang yang sudah dipakai (stok, mutasi, pembelian, tagihan, resep, resep bahan tindakan) tidak bisa dihapus; muncul peringatan berisi tempat pemakaiannya dan saran menonaktifkan barang.',
+            ],
+        ],
+        [
+            'date' => '7 Desember 2026',
+            'changes' => [
+                'Tindakan baru "Garansi perawatan" Rp0 (kategori Pemeriksaan, dipakai untuk semua departemen). Tarifnya terkunci, tanpa bagi hasil dokter, tanpa fee asisten, dan tanpa biaya admin.',
+                'Tagihan kunjungan bertotal Rp0 (garansi atau diskon penuh) langsung lunas dengan kwitansi Rp0. Tagihan ini tidak lagi menunggu di Kasir dan tidak menjadi piutang Rp0. Obat/barang yang dibeli pasien garansi tetap ditagih seperti biasa.',
             ],
         ],
         [

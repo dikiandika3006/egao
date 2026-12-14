@@ -14,6 +14,7 @@ use App\Support\BranchContext;
 use App\Support\Format;
 use App\Support\TreatmentSuggestions;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Computed;
@@ -30,7 +31,7 @@ class Exam extends Component
 
     public const READ_ACTIONS = [
         'visit', 'conditions', 'procedureOptions', 'icdResults', 'icdLabels', 'favorites', 'history', 'previousTeeth', 'total',
-        'drugOptions', 'drugTotal', 'goodsOptions', 'goodsTotal','standardPrice', 'maxPrice', 'defaultPrice', 'needsPrice', 'priceOf', 'canEditPrice', 'canEditClinical', 'canEditBilling', 'canEditSentBilling', 'billingEditable', 'isCorrection',
+        'drugOptions', 'drugTotal', 'goodsOptions', 'goodsTotal','standardPrice', 'maxPrice', 'defaultPrice', 'needsPrice', 'priceOf', 'canEditPrice', 'canEditClinical', 'canEditBilling', 'canEditSentBilling', 'billingEditable', 'isCorrection', 'canEditPaidDrugs', 'paidDrugsPreview',
         'editable', 'assistantOptions', 'missingAssistant', 'selectTooth', 'suggestions', 'zeroPriceProcedures', 'checklist', 'diagnosisSuggestions',
     ];
 
@@ -152,6 +153,9 @@ class Exam extends Component
     public bool $editingBilling = false;
 
     public string $correctionReason = '';
+
+    /** Owner mencentang "yakin mengubah tagihan yang sudah dibayar" saat obat stok diubah di mode koreksi. */
+    public bool $confirmPaidDrugs = false;
 
     public function mount(Visit $visit, ExamService $exam): void
     {
@@ -572,6 +576,19 @@ class Exam extends Component
         return ! $this->canEditBilling && $this->canEditClinical && (bool) $this->visit->medicalRecord?->isFinal();
     }
 
+    /** Owner: obat stok resep masih bisa diubah setelah tagihan dibayar (dengan peringatan). */
+    #[Computed]
+    public function canEditPaidDrugs(): bool
+    {
+        return $this->isCorrection && app(ExamService::class)->canEditPaidDrugs($this->visit);
+    }
+
+    /** Pratinjau total tagihan bila obat stok di form berbeda dari tagihan yang sudah dibayar; null = tidak berubah. */
+    public function paidDrugsPreview(): ?array
+    {
+        return $this->canEditPaidDrugs ? app(ExamService::class)->paidDrugsPreview($this->visit, $this->prescriptions) : null;
+    }
+
     #[Computed]
     public function editable(): bool
     {
@@ -963,12 +980,33 @@ class Exam extends Component
     public function saveCorrection(ExamService $exam): void
     {
         $this->validateFields();
-        $exam->correct($this->visit, $this->payload(), $this->correctionReason);
+        $preview = $this->canEditPaidDrugs ? $exam->paidDrugsPreview($this->visit, $this->prescriptions) : null;
+        if ($preview && ! $this->confirmPaidDrugs) {
+            $this->addError('confirmPaidDrugs', 'Centang konfirmasi: tagihan ini sudah dibayar.');
+
+            return;
+        }
+
+        $result = DB::transaction(function () use ($exam, $preview) {
+            $exam->correct($this->visit, $this->payload(), $this->correctionReason);
+
+            return $preview ? $exam->updatePaidDrugs($this->visit, $this->prescriptions) : null;
+        });
         $this->savedHash = $this->formHash();
 
-        $this->reset('showCorrection', 'correctionReason');
-        unset($this->visit);
-        $this->dispatch('toast', message: 'Koreksi tersimpan sebagai versi baru.');
+        $this->reset('showCorrection', 'correctionReason', 'confirmPaidDrugs');
+        unset($this->visit, $this->canEditPaidDrugs);
+
+        $message = 'Koreksi tersimpan sebagai versi baru.';
+        if ($result) {
+            $diff = $result['total_baru'] - $result['dibayar'];
+            $message .= ' Tagihan diperbarui'.match (true) {
+                $diff > 0 => ': kurang bayar '.Format::rupiah($diff).', tagih di Kasir.',
+                $diff < 0 => ': kelebihan bayar '.Format::rupiah(-$diff).', kembalikan ke pasien.',
+                default => '.',
+            };
+        }
+        $this->dispatch('toast', message: $message);
     }
 
     private function validateFields(): void

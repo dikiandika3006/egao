@@ -144,6 +144,13 @@ class About
 
     public const CHANGELOG = [
         [
+            'date' => '15 Desember 2026',
+            'changes' => [
+                'Resep: daftar obat dari stok sekarang juga muncul di Mode edit (tagihan sudah dikirim ke kasir, belum dibayar). Jumlah obat dikalikan harga, dan resep yang diubah tersimpan sebagai versi baru rekam medis.',
+                'Khusus Owner: obat resep dari stok masih bisa ditambah/diubah/dihapus setelah tagihan dibayar, lewat Simpan koreksi dengan peringatan. Stok dan total tagihan menyesuaikan. Bila ada kurang bayar, tagihan kembali ke Kasir sebagai bayar sebagian; bila ada kelebihan bayar, nilainya dicatat di audit untuk dikembalikan ke pasien.',
+            ],
+        ],
+        [
             'date' => '14 Desember 2026',
             'changes' => [
                 'Tombol "Ganti dokter" di Antrean dan di detail tagihan Kasir untuk memperbaiki salah pilih dokter. Kunjungan, rekam medis (versi baru), tindakan di tagihan, bagi hasil/gaji, dan janji kontrol ikut pindah ke dokter yang benar. Sebelum pasien diperiksa, Admin juga bisa mengganti; setelah diperiksa khusus Owner. Bila gaji bulan itu sudah dicatat ke Pengeluaran, muncul pengingat untuk mencatat ulang dari menu Gaji.',

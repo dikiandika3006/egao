@@ -123,6 +123,16 @@ class ExamService
 
             $invoice = $this->persistBilling($visit, $data['procedures'], Invoice::STATUS_UNPAID, $data['prescriptions'] ?? [], $this->discountFrom($visit, $data), $data['goods'] ?? []);
             $this->syncAssistant($visit, $data);
+
+            // Obat resep ikut tagihan: bila resep diubah di Mode edit, rekam medis disimpan sebagai versi baru.
+            if (array_key_exists('prescriptions', $data)
+                && $this->prescriptionKey($data['prescriptions']) != $this->prescriptionKey($visit->prescriptions()->get()->map->toArray())) {
+                $this->syncPrescriptions($visit, $data['prescriptions']);
+                if ($record = $visit->medicalRecord()->first()) {
+                    $this->snapshot($record, 'Resep diubah saat Mode edit tagihan');
+                }
+            }
+
             $invoice->fresh()->settleIfZero();
 
             AuditLog::record('tagihan.diubah_setelah_kirim', $invoice, [
@@ -134,6 +144,109 @@ class ExamService
 
             return $invoice;
         });
+    }
+
+    /**
+     * Owner (15 Des 2026): obat resep dari stok tetap boleh diubah setelah tagihan dibayar (lunas/sebagian), dengan
+     * peringatan di layar. Hanya baris obat; tindakan, barang lain-lain, diskon & bagi hasil tidak berubah.
+     */
+    public function canEditPaidDrugs(Visit $visit): bool
+    {
+        $visit->loadMissing('invoice');
+
+        return $this->context->is(Role::Owner)
+            && $this->canEditClinical($visit)
+            && in_array($visit->invoice?->status, [Invoice::STATUS_PAID, Invoice::STATUS_PARTIAL], true);
+    }
+
+    /** Baris obat resep di tagihan kunjungan (item stok berkategori obat). */
+    public function paidDrugLines(Invoice $invoice): \Illuminate\Support\Collection
+    {
+        return $invoice->items()->whereNotNull('item_id')->whereHas('item', fn ($q) => $q->where('category', 'obat'))->get();
+    }
+
+    /**
+     * Pratinjau perubahan obat stok di form dibanding tagihan yang sudah dibayar; null bila tidak ada perubahan.
+     *
+     * @return array{total_lama:int,total_baru:int,dibayar:int}|null
+     */
+    public function paidDrugsPreview(Visit $visit, array $prescriptions): ?array
+    {
+        $invoice = $visit->invoice;
+        if (! $invoice) {
+            return null;
+        }
+        $old = $this->paidDrugLines($invoice);
+        $new = collect($this->stockLines($visit, $prescriptions, 'item_quantity', 'prescriptions', fn ($q) => $q->where('category', 'obat'), false));
+        $norm = fn ($rows) => collect($rows)->groupBy('item_id')->map(fn ($g) => (int) $g->sum('quantity'))->sortKeys()->all();
+
+        if ($norm($new) == $norm($old->map->only(['item_id', 'quantity']))) {
+            return null;
+        }
+
+        $subtotal = (int) $invoice->subtotal - (int) $old->sum('amount') + (int) $new->sum('amount');
+
+        return [
+            'total_lama' => (int) $invoice->total,
+            'total_baru' => $subtotal - min((int) $invoice->discount, $subtotal),
+            'dibayar' => (int) $invoice->paid,
+        ];
+    }
+
+    /**
+     * Ganti baris obat resep pada tagihan yang sudah dibayar. Stok yang sudah keluar saat lunas disesuaikan selisihnya
+     * (jual / batal_jual). Status: lunas bila pembayaran menutup total baru, selain itu bayar sebagian (sisa ditagih di
+     * Kasir). Kelebihan bayar dicatat di audit (dikembalikan manual). Panggil di dalam transaksi.
+     *
+     * @return array{total_lama:int,total_baru:int,dibayar:int}
+     */
+    public function updatePaidDrugs(Visit $visit, array $prescriptions): array
+    {
+        abort_unless($this->canEditPaidDrugs($visit), 403, 'Hanya Owner yang dapat mengubah obat pada tagihan yang sudah dibayar.');
+
+        $invoice = Invoice::whereKey($visit->invoice->id)->lockForUpdate()->firstOrFail();
+        $old = $this->paidDrugLines($invoice);
+        $new = collect($this->stockLines($visit, $prescriptions, 'item_quantity', 'prescriptions', fn ($q) => $q->where('category', 'obat'), false));
+        $before = (int) $invoice->total;
+
+        if ($invoice->stock_posted_at) {
+            $stock = app(StockService::class);
+            $delta = $new->groupBy('item_id')->map(fn ($g) => (int) $g->sum('quantity'));
+            foreach ($old->groupBy('item_id') as $id => $g) {
+                $delta[$id] = ($delta[$id] ?? 0) - (int) $g->sum('quantity');
+            }
+            foreach ($delta as $id => $d) {
+                if ($d !== 0) {
+                    $price = (int) ($new->firstWhere('item_id', $id)['unit_price'] ?? $old->firstWhere('item_id', $id)?->unit_price);
+                    $stock->move((int) $id, $invoice->branch_id, -$d, $d > 0 ? 'jual' : 'batal_jual', [
+                        'unit_price' => $price, 'invoice_id' => $invoice->id, 'note' => 'Ubah obat tagihan #'.$invoice->id.' (Owner)',
+                    ]);
+                }
+            }
+        }
+
+        InvoiceItem::whereIn('id', $old->pluck('id'))->delete();
+        $invoice->items()->createMany($new->all());
+        $invoice->recalculate();
+
+        $paid = (int) $invoice->paid;
+        $full = $paid >= (int) $invoice->total;
+        $invoice->update([
+            'status' => $full ? Invoice::STATUS_PAID : Invoice::STATUS_PARTIAL,
+            'paid_at' => $full ? ($invoice->paid_at ?? now()) : null,
+        ]);
+
+        AuditLog::record('tagihan.obat_diubah_setelah_bayar', $invoice, [
+            'total_lama' => $before,
+            'total_baru' => (int) $invoice->total,
+            'dibayar' => $paid,
+            'kelebihan_bayar' => max(0, $paid - (int) $invoice->total),
+            'kurang_bayar' => max(0, (int) $invoice->total - $paid),
+            'obat_lama' => $old->map(fn ($i) => "{$i->name} ×{$i->quantity}")->all(),
+            'obat_baru' => $new->map(fn ($i) => "{$i['name']} ×{$i['quantity']}")->all(),
+        ]);
+
+        return ['total_lama' => $before, 'total_baru' => (int) $invoice->total, 'dibayar' => $paid];
     }
 
     /** FR-ANT-06: dokter membuka rekam medis → status Sedang diperiksa. */
@@ -314,19 +427,7 @@ class ExamService
             ]);
         }
 
-        $visit->prescriptions()->delete();
-        foreach ($data['prescriptions'] ?? [] as $p) {
-            if (filled($p['drug_name'] ?? null)) {
-                $itemQty = filled($p['item_id'] ?? null) ? max(1, min(999, (int) ($p['item_quantity'] ?? 1))) : null;
-                $visit->prescriptions()->create([
-                    'item_id' => filled($p['item_id'] ?? null) ? (int) $p['item_id'] : null,
-                    'drug_name' => $this->clean($p['drug_name'], 255),
-                    'dose' => $this->clean($p['dose'] ?? null, 255),
-                    'quantity' => $this->clean($p['quantity'] ?? null, 30),
-                    'item_quantity' => $itemQty,
-                ]);
-            }
-        }
+        $this->syncPrescriptions($visit, $data['prescriptions'] ?? []);
 
         return $record;
     }
@@ -684,6 +785,36 @@ class ExamService
         ]);
 
         $record->update(['version' => $version]);
+    }
+
+    /** Simpan ulang baris resep kunjungan dari form. */
+    private function syncPrescriptions(Visit $visit, array $prescriptions): void
+    {
+        $visit->prescriptions()->delete();
+        foreach ($prescriptions as $p) {
+            if (filled($p['drug_name'] ?? null)) {
+                $itemQty = filled($p['item_id'] ?? null) ? max(1, min(999, (int) ($p['item_quantity'] ?? 1))) : null;
+                $visit->prescriptions()->create([
+                    'item_id' => filled($p['item_id'] ?? null) ? (int) $p['item_id'] : null,
+                    'drug_name' => $this->clean($p['drug_name'], 255),
+                    'dose' => $this->clean($p['dose'] ?? null, 255),
+                    'quantity' => $this->clean($p['quantity'] ?? null, 30),
+                    'item_quantity' => $itemQty,
+                ]);
+            }
+        }
+    }
+
+    /** Resep di form (yang terisi nama obatnya) dalam bentuk ringkas untuk dibandingkan. */
+    private function prescriptionKey(iterable $rows): array
+    {
+        return collect($rows)->filter(fn ($p) => filled($p['drug_name'] ?? null))->map(fn ($p) => [
+            filled($p['item_id'] ?? null) ? (int) $p['item_id'] : null,
+            $this->clean($p['drug_name'] ?? null, 255),
+            $this->clean($p['dose'] ?? null, 255),
+            $this->clean($p['quantity'] ?? null, 30),
+            filled($p['item_id'] ?? null) ? max(1, min(999, (int) ($p['item_quantity'] ?? 1))) : null,
+        ])->values()->all();
     }
 
     private function clean(?string $value, ?int $max = null): ?string

@@ -3,7 +3,8 @@
     $conditions = $this->conditions;
     $editable = $this->editable;
     $examOpen = $this->canEditBilling; // pemeriksaan masih terbuka (sebelum kirim ke kasir)
-    $billing = $this->billingEditable; // kartu tindakan     $billing = $this->canEditBilling; tagihan bisa diubah (termasuk Mode edit setelah kirim)
+    $billing = $this->billingEditable; // tagihan bisa diubah (termasuk Mode edit setelah kirim)
+    $drugEdit = $billing || $this->canEditPaidDrugs; // obat stok resep: + Owner setelah tagihan dibayar
     $toothStyle = function (int $tooth) use ($findingsByTooth, $conditions) {
         $f = $findingsByTooth->get($tooth)?->last();
         $c = $f ? $conditions->get($f['condition_id']) : null;
@@ -671,7 +672,7 @@
                             }">
                             <div class="flex items-start gap-2">
                                 <div class="min-w-0 flex-1">
-                                    @if ($examOpen && $this->drugOptions->isNotEmpty())
+                                    @if ($drugEdit && $this->drugOptions->isNotEmpty())
                                         <div class="relative" x-on:click.outside="open = false">
                                             <input type="text" x-model="q" x-on:input="open = true; active = 0" x-on:focus="open = true"
                                                 x-on:keydown.arrow-down.prevent="open = true; active = Math.min(active + 1, list.length - 1)"
@@ -703,6 +704,9 @@
                                     @if (! $chosen)
                                         <input type="text" wire:model.blur="prescriptions.{{ $i }}.drug_name" placeholder="Nama obat luar" @disabled(! $editable)
                                             class="input mt-2 min-h-9 bg-white text-[13px]" aria-label="Nama obat luar">
+                                        @if ($editable && ! $drugEdit)
+                                            <p class="mt-1 text-[11px] text-muted">Tagihan sudah terkunci: hanya obat luar (tanpa harga). Obat dari stok ditambahkan lewat Mode edit sebelum tagihan dibayar, di Kasir, atau oleh Owner.</p>
+                                        @endif
                                     @else
                                         <p class="mt-1 text-[11px]">
                                             <span @class(['rounded px-1.5 py-0.5 font-semibold', 'bg-rose-soft text-rose-ink' => $left < $need, 'bg-leaf-100 text-brand-600' => $left >= $need])>stok {{ $left }} {{ $chosen->unit }}</span>
@@ -734,11 +738,11 @@
                                 <div class="flex flex-wrap items-center gap-2 text-[13px]">
                                     <label class="flex items-center gap-1.5">
                                         <span class="text-muted">Jumlah</span>
-                                        <input type="number" wire:model.blur="prescriptions.{{ $i }}.item_quantity" min="1" max="999" @disabled(! $examOpen)
+                                        <input type="number" wire:model.blur="prescriptions.{{ $i }}.item_quantity" min="1" max="999" @disabled(! $drugEdit)
                                             class="input min-h-9 w-20 bg-white text-[13px]" aria-label="Jumlah ditagihkan">
                                         <span class="text-muted">{{ $chosen->unit }}</span>
                                     </label>
-                                    @if ($examOpen)
+                                    @if ($drugEdit)
                                         <label class="flex items-center gap-1.5" x-show="perDay() > 0">
                                             <span class="text-muted">atau</span>
                                             <input type="number" x-model="days" x-on:change="calc()" min="1" max="60" placeholder="hari"
@@ -985,6 +989,22 @@
                 <label class="label mt-4">Alasan koreksi</label>
                 <input type="text" wire:model="correctionReason" maxlength="255" class="input" placeholder="Mis. salah input permukaan gigi">
                 @error('correctionReason') <p class="mt-1 text-xs text-rose-ink">{{ $message }}</p> @enderror
+                @if ($paid = $this->paidDrugsPreview())
+                    @php $diff = $paid['total_baru'] - $paid['dibayar']; @endphp
+                    <div class="mt-4 rounded-xl bg-amber-soft p-3 text-sm text-amber-ink">
+                        <p class="font-semibold">Tagihan ini sudah dibayar. Yakin obatnya diubah?</p>
+                        <p class="mt-1">Sudah dibayar {{ Format::rupiah($paid['dibayar']) }} · total lama {{ Format::rupiah($paid['total_lama']) }} → baru <b>{{ Format::rupiah($paid['total_baru']) }}</b></p>
+                        @if ($diff > 0)
+                            <p class="mt-1">Kurang bayar {{ Format::rupiah($diff) }}: tagihan kembali ke Kasir sebagai bayar sebagian.</p>
+                        @elseif ($diff < 0)
+                            <p class="mt-1">Kelebihan bayar {{ Format::rupiah(-$diff) }}: tagihan tetap lunas, kembalikan uangnya ke pasien (tercatat di audit).</p>
+                        @endif
+                        <label class="mt-2 flex items-center gap-2 font-medium">
+                            <input type="checkbox" wire:model="confirmPaidDrugs"> Ya, saya yakin mengubah tagihan yang sudah dibayar
+                        </label>
+                        @error('confirmPaidDrugs') <p class="mt-1 text-xs text-rose-ink">{{ $message }}</p> @enderror
+                    </div>
+                @endif
                 <div class="mt-6 flex flex-col gap-2 sm:flex-row-reverse">
                     <button type="button" wire:click="saveCorrection" class="btn-primary flex-1">Simpan versi baru</button>
                     <button type="button" wire:click="$set('showCorrection', false)" class="btn-ghost">Batal</button>

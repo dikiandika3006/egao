@@ -98,12 +98,10 @@
                             <p class="mt-1"><span class="pill bg-sky-soft text-sky-ink">Rujukan {{ $invoice->payerPatient()->referred_by }}</span></p>
                         @endif
                         @if ($invoice->visit)
-                            <p class="mt-1 text-sm text-muted">
-                                {{ $invoice->visit->doctor->name }} · {{ $invoice->visit->visit_date->translatedFormat('j M Y') }}
-                                @if ($canChangeDoctor)
-                                    <button type="button" wire:click="bukaGantiDokter({{ $invoice->visit->id }})" class="ml-1 text-xs text-brand-600 hover:underline" title="Khusus Owner: pindahkan kunjungan, tindakan, dan bagi hasil ke dokter yang benar">Ganti dokter</button>
-                                @endif
-                            </p>
+                            <p class="mt-1 text-sm text-muted">{{ $invoice->visit->doctor->name }} · {{ $invoice->visit->visit_date->translatedFormat('j M Y') }}</p>
+                            @if ($canChangeDoctor)
+                                <button type="button" wire:click="bukaGantiDokter({{ $invoice->visit->id }})" class="btn-soft mt-2 min-h-9 px-3 text-xs" title="Khusus Owner: pindahkan kunjungan, tindakan, dan bagi hasil ke dokter yang benar">⇄ Ganti dokter</button>
+                            @endif
                             @if ($invoice->visit->assistantNames())
                                 <p class="mt-1 text-xs text-muted">Asisten · {{ $invoice->visit->assistantNames() }}</p>
                             @endif

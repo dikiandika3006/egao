@@ -4,6 +4,7 @@ namespace App\Livewire\Modules;
 
 use App\Enums\Role;
 use App\Enums\VisitStatus;
+use App\Livewire\Concerns\GantiDokter;
 use App\Livewire\Concerns\ModulePage;
 use App\Livewire\Concerns\PicksBranch;
 use App\Models\Appointment;
@@ -12,6 +13,7 @@ use App\Models\Doctor;
 use App\Models\Patient;
 use App\Models\Visit;
 use App\Services\ExamService;
+use App\Services\VisitDoctorService;
 use App\Support\AppointmentRules;
 use App\Support\BranchContext;
 use Carbon\Carbon;
@@ -26,12 +28,12 @@ use Livewire\Component;
  */
 class Antrean extends Component
 {
-    use ModulePage, PicksBranch;
+    use GantiDokter, ModulePage, PicksBranch;
 
     public const MENU = 'antrean';
 
     /** Boleh tanpa izin Edit (lihat ModulePage). */
-    public const READ_ACTIONS = ['examine', 'closeForm', 'closeTransfer'];
+    public const READ_ACTIONS = ['examine', 'closeForm', 'closeTransfer', 'tutupGantiDokter'];
 
     /** Form "Alihkan" pasien walk-in ke cabang / hari lain (menjadi janji temu). */
     public array $transfer = [];
@@ -233,7 +235,7 @@ class Antrean extends Component
         $visit = $this->find((int) $this->transfer['visit_id'], $context);
 
         if ($branchId === (int) $visit->branch_id && $data['date'] === today()->toDateString()) {
-            throw ValidationException::withMessages(['transfer.branch_id' => 'Pilih cabang lain atau tanggal lain. Untuk ganti dokter di cabang ini, tandai tidak hadir lalu daftarkan ulang.']);
+            throw ValidationException::withMessages(['transfer.branch_id' => 'Pilih cabang lain atau tanggal lain. Untuk ganti dokter di cabang ini, pakai tombol Ganti dokter.']);
         }
 
         AppointmentRules::rejectDoubleBooking($this->clinicId(), $doctorId, $data['date'], $time, null, 'transfer.time');
@@ -341,6 +343,9 @@ class Antrean extends Component
         return $this->page('antrean', 'livewire.modules.antrean', [
             'transfers' => $transfers,
             'canTransfer' => $this->canTransfer($context),
+            // Ganti dokter: sebelum diperiksa → yang boleh Edit Antrean; sesudahnya khusus Owner (VisitDoctorService).
+            'changeableIds' => $list->filter(fn (Visit $v) => app(VisitDoctorService::class)->canChange($v))->pluck('id')->all(),
+            'gantiDokterData' => $this->gantiDokterData(),
             'transferVisit' => $this->transfer ? $visits->firstWhere('id', $this->transfer['visit_id']) : null,
             'transferBranches' => $transferBranches,
             'transferDoctors' => $this->transfer ? Doctor::where('clinic_id', $this->clinicId())->where('is_active', true)->orderBy('name')->get() : collect(),

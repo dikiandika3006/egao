@@ -88,6 +88,9 @@
                             @default
                                 <span class="text-xs text-muted">{{ $v->completed_at?->format('H.i') }}</span>
                         @endswitch
+                        @if (in_array($v->id, $changeableIds, true))
+                            <button type="button" wire:click="bukaGantiDokter({{ $v->id }})" class="btn-ghost min-h-9 px-3 text-xs" title="Salah pilih dokter? Pindahkan kunjungan ke dokter yang benar">Ganti dokter</button>
+                        @endif
                     </div>
                 </li>
             @empty
@@ -222,4 +225,6 @@
             </form>
         </x-modal>
     @endif
+
+    @include('livewire.partials.ganti-dokter')
 </div>

@@ -252,6 +252,14 @@ class Faq
         ],
         [
             'group' => 'Pasien, antrean & janji',
+            'q' => 'Salah pilih dokter di antrean, bagaimana memperbaikinya?',
+            'a' => 'Tekan "Ganti dokter" pada pasien di Antrean. Untuk kunjungan hari lain atau yang sudah dibayar, buka tagihannya di Kasir (tab Riwayat untuk yang lunas), lalu tekan "Ganti dokter" di bawah nama dokter. Pilih dokter yang benar dan isi alasannya. Kunjungan, rekam medis (tercatat sebagai versi baru), tindakan di tagihan beserta bagi hasil/gaji, dan janji kontrol dari kunjungan itu ikut pindah. Harga, pembayaran, kwitansi, asisten, dan order lab tidak berubah. Sebelum pasien diperiksa, Admin bisa mengganti sendiri. Setelah diperiksa, hanya Owner yang bisa. Bila gaji bulan itu sudah dicatat ke Pengeluaran, buka Gaji lalu tekan "Catat ke pengeluaran" lagi supaya angkanya ikut diperbarui.',
+            'where' => 'Antrean · Kasir',
+            'roles' => 'Owner, Admin/Asisten (sebelum diperiksa)',
+            'tags' => 'ganti dokter salah dokter salah input pindah dokter koreksi bagi hasil fee gaji',
+        ],
+        [
+            'group' => 'Pasien, antrean & janji',
             'q' => 'Di mana mengatur jam kerja cabang?',
             'a' => 'Pengaturan › Klinik & cabang › Ubah pada cabang. Jam kerja diatur per hari dan per cabang: Sesi 1, Sesi 2 (opsional, untuk jam setelah istirahat), atau centang Tutup. Bawaannya Senin–Jumat 10.00–13.00 & 15.00–20.00, Sabtu–Minggu 10.00–17.00. Bila janji temu dibuat di luar jam kerja, di jam istirahat, atau di hari tutup, muncul peringatan kuning; janji tetap bisa disimpan. Janji tanpa jam masuk Google Calendar pada jam buka cabang hari itu + 1 jam.',
             'where' => 'Pengaturan › Klinik & cabang',

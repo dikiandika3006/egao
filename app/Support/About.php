@@ -54,6 +54,7 @@ class About
                 'Antrean: Menunggu → Selesai tindakan (otomatis setelah dokter menyimpan pemeriksaan; keterangan Belum bayar/Lunas) atau Tidak hadir. Tanpa langkah Panggil.',
                 'Pasien tanpa janji tetap dilayani. Bila perlu, pasien yang menunggu dialihkan ke cabang lain atau hari lain (wajib alasan): antrean hari ini dibatalkan dan diganti janji temu di tujuan.',
                 'Jadwal ulang janji temu boleh ke cabang mana pun milik klinik; alasan wajib bila tanggal, jam, cabang, atau dokter berubah, dan riwayatnya tersimpan.',
+                'Ganti dokter kunjungan (salah input), dengan alasan wajib. Sebelum pasien diperiksa, semua yang boleh mengubah Antrean bisa mengganti. Setelah diperiksa (sudah ada rekam medis/tagihan), khusus Owner, tanpa batas waktu, termasuk tagihan lunas. Yang ikut pindah: kunjungan (nomor antrean baru), rekam medis (versi baru), tindakan di tagihan beserta bagi hasil/gaji, dan janji kontrol dari kunjungan itu. Harga, pembayaran, kwitansi, asisten, dan order lab tetap. Tercatat di jejak audit.',
             ],
         ],
         [
@@ -142,6 +143,12 @@ class About
     ];
 
     public const CHANGELOG = [
+        [
+            'date' => '14 Desember 2026',
+            'changes' => [
+                'Tombol "Ganti dokter" di Antrean dan di detail tagihan Kasir untuk memperbaiki salah pilih dokter. Kunjungan, rekam medis (versi baru), tindakan di tagihan, bagi hasil/gaji, dan janji kontrol ikut pindah ke dokter yang benar. Sebelum pasien diperiksa, Admin juga bisa mengganti; setelah diperiksa khusus Owner. Bila gaji bulan itu sudah dicatat ke Pengeluaran, muncul pengingat untuk mencatat ulang dari menu Gaji.',
+            ],
+        ],
         [
             'date' => '10 Desember 2026',
             'changes' => [

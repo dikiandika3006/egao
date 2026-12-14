@@ -3,6 +3,7 @@
 namespace App\Livewire\Modules;
 
 use App\Enums\VisitStatus;
+use App\Livewire\Concerns\GantiDokter;
 use App\Livewire\Concerns\ModulePage;
 use App\Livewire\Concerns\PicksBranch;
 use App\Models\AuditLog;
@@ -30,12 +31,12 @@ use Livewire\WithPagination;
  */
 class Kasir extends Component
 {
-    use ModulePage, PicksBranch, WithPagination;
+    use GantiDokter, ModulePage, PicksBranch, WithPagination;
 
     public const MENU = 'kasir';
 
     /** Boleh tanpa izin Edit (lihat ModulePage). */
-    public const READ_ACTIONS = ['open', 'close'];
+    public const READ_ACTIONS = ['open', 'close', 'tutupGantiDokter'];
 
     #[Url(as: 'tagihan', except: null)]
     public ?int $selected = null;
@@ -620,6 +621,9 @@ class Kasir extends Component
             'canDiscount' => $this->canDiscount(),
             // Hapus transaksi khusus Owner; teks konfirmasi menyebut data kunjungan yang ikut terhapus.
             'deleteConfirm' => $invoice && $context->is(Role::Owner) ? $this->deleteConfirmText($invoice) : null,
+            // Ganti dokter kunjungan: tagihan ada = sudah diperiksa → khusus Owner (VisitDoctorService).
+            'canChangeDoctor' => $invoice?->visit && app(\App\Services\VisitDoctorService::class)->canChange($invoice->visit),
+            'gantiDokterData' => $this->gantiDokterData(),
             'directPatient' => $this->showDirectSale && ($this->direct['patient_id'] ?? null) ? \App\Models\Patient::where('clinic_id', $this->clinicId())->find($this->direct['patient_id']) : null,
             'directResults' => $this->showDirectSale && mb_strlen(trim($this->directSearch)) >= 2 ? \App\Models\Patient::where('clinic_id', $this->clinicId())->search($this->directSearch)->limit(6)->get() : collect(),
             'goodsOptions' => $invoice && $invoice->paid === 0 && $invoice->status === Invoice::STATUS_UNPAID

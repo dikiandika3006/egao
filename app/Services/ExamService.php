@@ -661,7 +661,8 @@ class ExamService
             ->exists();
     }
 
-    private function snapshot(MedicalRecord $record, string $reason): void
+    /** Simpan versi rekam medis (isi terbaru) beserta alasannya; juga dipakai VisitDoctorService saat ganti dokter. */
+    public function snapshot(MedicalRecord $record, string $reason): void
     {
         $visit = $record->visit()->with(['findings.condition', 'diagnoses', 'prescriptions', 'invoice.items'])->first();
         $version = $record->version + 1;
@@ -673,6 +674,7 @@ class ExamService
             'snapshot' => [
                 'record' => $record->only(['complaint', 'anamnesis', 'blood_pressure', 'current_medication', 'plan', 'follow_up_label', 'allergy_confirmed']),
                 'follow_up_date' => $record->follow_up_date?->toDateString(),
+                'doctor' => $record->doctor()->value('name'),
                 'findings' => $visit->findings->map(fn ($f) => ['tooth' => $f->tooth, 'condition' => $f->condition->code, 'surfaces' => $f->surfaces, 'note' => $f->note])->all(),
                 'diagnoses' => $visit->diagnoses->map(fn ($d) => ['code' => $d->icd10_code, 'primary' => $d->is_primary])->all(),
                 'prescriptions' => $visit->prescriptions->map->only(['drug_name', 'dose', 'quantity'])->all(),

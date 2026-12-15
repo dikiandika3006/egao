@@ -171,7 +171,7 @@
                     @endif
                 </dl>
 
-                {{-- Khusus Owner: koreksi transaksi lunas (rincian, diskon, pembayaran) — InvoiceCorrectionService. --}}
+                {{-- Khusus Owner: koreksi transaksi lunas/piutang (rincian, diskon, pembayaran) — InvoiceCorrectionService. --}}
                 @if ($canCorrect)
                     <button type="button" wire:click="bukaKoreksi" class="btn-soft mt-3 w-full" title="Khusus Owner: ubah rincian, diskon, dan pembayaran transaksi ini">
                         <svg class="h-4 w-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/></svg>

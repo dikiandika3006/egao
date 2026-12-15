@@ -125,7 +125,7 @@ it('admin tidak bisa membuka atau menyimpan koreksi', function () {
         ->assertForbidden();
 });
 
-it('tagihan yang belum lunas tidak bisa dikoreksi lewat fitur ini', function () {
+it('tagihan yang belum lunas dan bukan piutang tidak bisa dikoreksi lewat fitur ini', function () {
     koreksiLogin('owner', 'owner', $this->batu);
     $this->invoice->update(['status' => Invoice::STATUS_PARTIAL]);
 
@@ -283,4 +283,119 @@ it('owner mengganti asisten kunjungan lewat Edit transaksi', function () {
         ->set('koreksi.reason', 'Uji')
         ->call('simpanKoreksi')
         ->assertHasErrors('koreksi.assistant2_id');
+});
+
+function koreksiJadiPiutang(): void
+{
+    Livewire::test(Kasir::class)
+        ->call('open', test()->invoice->id)
+        ->call('bukaKoreksi')
+        ->set('koreksi.payments.0.amount', 110000)
+        ->assertSee('Jadikan piutang')
+        ->set('koreksi.piutang', true)
+        ->assertSee('jadi piutang')
+        ->set('koreksi.due', today()->addMonth()->toDateString())
+        ->set('koreksi.note', 'Dilunasi saat kontrol')
+        ->set('koreksi.reason', 'Sisa piutang')
+        ->call('simpanKoreksi')
+        ->assertHasNoErrors()
+        ->assertSet('koreksi', null)
+        ->assertSet('tab', 'piutang')
+        ->assertSet('pay.amount', 200000);
+}
+
+it('sisa pembayaran dijadikan piutang, lalu dilunasi: kwitansi benar dan stok tidak terpotong dua kali', function () {
+    koreksiLogin('owner', 'owner', $this->batu);
+    $this->invoice->forceFill(['stock_posted_at' => now()])->saveQuietly();
+    $stok = koreksiStok();
+    koreksiJadiPiutang();
+
+    $invoice = $this->invoice->fresh();
+    expect($invoice->status)->toBe(Invoice::STATUS_PARTIAL)
+        ->and($invoice->isReceivable())->toBeTrue()
+        ->and($invoice->outstanding())->toBe(200000)
+        ->and($invoice->paid_at)->toBeNull()
+        ->and($invoice->receivable_due->toDateString())->toBe(today()->addMonth()->toDateString())
+        ->and($invoice->receivable_note)->toBe('Dilunasi saat kontrol')
+        ->and($this->receipt->fresh()->amount)->toBe(110000)
+        ->and($this->receipt->fresh()->is_final)->toBeFalse();
+
+    Livewire::test(Kasir::class)->call('open', $invoice->id)->call('submitPayment')->assertHasNoErrors();
+
+    expect($invoice->fresh()->status)->toBe(Invoice::STATUS_PAID)
+        ->and(Receipt::where('invoice_id', $invoice->id)->where('is_final', true)->sole()->amount)->toBe(200000)
+        ->and(koreksiStok())->toBe($stok);
+});
+
+it('tagihan piutang bisa diedit: pilihan terisi, dan menjadi lunas bila pembayaran pas', function () {
+    koreksiLogin('owner', 'owner', $this->batu);
+    koreksiJadiPiutang();
+
+    Livewire::test(Kasir::class)
+        ->call('open', $this->invoice->id)
+        ->assertSee('Edit transaksi')
+        ->call('bukaKoreksi')
+        ->assertSet('koreksi.piutang', true)
+        ->assertSet('koreksi.note', 'Dilunasi saat kontrol')
+        ->call('koreksiSamakan')
+        ->set('koreksi.reason', 'Ternyata sudah lunas')
+        ->call('simpanKoreksi')
+        ->assertHasNoErrors();
+
+    expect($this->invoice->fresh()->status)->toBe(Invoice::STATUS_PAID)
+        ->and($this->invoice->fresh()->paid_at)->not->toBeNull()
+        ->and($this->receipt->fresh()->is_final)->toBeTrue()
+        ->and($this->receipt->fresh()->amount)->toBe(310000);
+});
+
+it('semua pembayaran dihapus dan jadi piutang: kwitansi dibatalkan', function () {
+    koreksiLogin('owner', 'owner', $this->batu);
+
+    Livewire::test(Kasir::class)
+        ->call('open', $this->invoice->id)
+        ->call('bukaKoreksi')
+        ->call('koreksiHapusBayar', 0)
+        ->set('koreksi.piutang', true)
+        ->set('koreksi.reason', 'Belum bayar sama sekali')
+        ->call('simpanKoreksi')
+        ->assertHasNoErrors();
+
+    expect($this->invoice->fresh()->status)->toBe(Invoice::STATUS_UNPAID)
+        ->and($this->invoice->fresh()->isReceivable())->toBeTrue()
+        ->and($this->receipt->fresh()->voided_at)->not->toBeNull();
+});
+
+it('kwitansi lama tanpa nominal menampilkan jumlah yang dibayar setelah sisanya jadi piutang', function () {
+    koreksiLogin('owner', 'owner', $this->batu);
+    $this->receipt->update(['amount' => null]);
+    $this->payment->update(['receipt_id' => null]);
+    koreksiJadiPiutang();
+
+    expect($this->receipt->fresh()->paidAmount())->toBe(110000)
+        ->and($this->payment->fresh()->receipt_id)->toBe($this->receipt->id);
+});
+
+it('pembayaran berlebih ditolak walau piutang dicentang', function () {
+    koreksiLogin('owner', 'owner', $this->batu);
+
+    Livewire::test(Kasir::class)
+        ->call('open', $this->invoice->id)
+        ->call('bukaKoreksi')
+        ->set('koreksi.payments.0.amount', 400000)
+        ->set('koreksi.piutang', true)
+        ->set('koreksi.reason', 'Uji')
+        ->call('simpanKoreksi')
+        ->assertHasErrors('koreksi.payments');
+});
+
+it('cicilan yang masuk saat form koreksi terbuka tidak tertimpa', function () {
+    koreksiLogin('owner', 'owner', $this->batu);
+    koreksiJadiPiutang();
+
+    $form = Livewire::test(Kasir::class)->call('open', $this->invoice->id)->call('bukaKoreksi')->set('koreksi.reason', 'Uji');
+    Livewire::test(Kasir::class)->call('open', $this->invoice->id)->set('pay.amount', 50000)->call('submitPayment')->assertHasNoErrors();
+    $form->call('simpanKoreksi')->assertHasErrors('koreksi.payments');
+
+    expect($this->invoice->fresh()->paid)->toBe(160000)
+        ->and(Payment::where('invoice_id', $this->invoice->id)->count())->toBe(2);
 });

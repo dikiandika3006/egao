@@ -464,11 +464,11 @@ class Faq
         ],
         [
             'group' => 'Kasir',
-            'q' => 'Bagaimana mengedit transaksi yang sudah lunas?',
-            'a' => 'Khusus Owner. Buka Kasir, klik tagihan yang sudah lunas (tab Lunas hari ini atau Riwayat), lalu tekan "Edit transaksi" di bawah total. Anda bisa mengubah jumlah & harga tiap rincian, menghapus baris, menambah tindakan atau obat/barang, mengganti asisten pendamping (maks. 2, dasar fee asisten), mengubah diskon, serta mengubah metode, nominal, dan tanggal pembayaran (atau menambah/menghapus pembayaran). Total pembayaran harus sama dengan total baru; tekan "Samakan dengan total" untuk mengisi selisihnya ke pembayaran terakhir. Isi alasan koreksi lalu Simpan koreksi. Stok obat/barang menyesuaikan selisihnya, bagi hasil dokter & fee asisten mengikuti harga baru, nominal kwitansi diperbarui (cetak ulang dari tombol Cetak), rekam medis mendapat versi baru, dan koreksi tercatat di jejak audit. Bila gaji bulan itu sudah dicatat ke Pengeluaran, catat ulang dari menu Gaji.',
-            'where' => 'Kasir › rincian tagihan lunas › Edit transaksi',
+            'q' => 'Bagaimana mengedit transaksi yang sudah lunas atau piutang?',
+            'a' => 'Khusus Owner. Buka Kasir, klik tagihan yang sudah lunas (tab Lunas hari ini atau Riwayat) atau tagihan di tab Piutang, lalu tekan "Edit transaksi" di bawah total. Anda bisa mengubah jumlah & harga tiap rincian, menghapus baris, menambah tindakan atau obat/barang, mengganti asisten pendamping (maks. 2, dasar fee asisten), mengubah diskon, serta mengubah metode, nominal, dan tanggal pembayaran (atau menambah/menghapus pembayaran). Bila pembayaran kurang dari total, pilih: centang "Jadikan piutang" (jatuh tempo & catatan opsional) bila pasien belum membayar sisanya, sehingga tagihan pindah ke tab Piutang dan kwitansinya menjadi "Pembayaran sebagian"; atau tekan "Sudah dibayar penuh" bila uangnya memang sudah diterima. Pembayaran tidak boleh melebihi total. Isi alasan koreksi lalu Simpan koreksi. Stok obat/barang menyesuaikan selisihnya, bagi hasil dokter & fee asisten mengikuti harga baru, nominal kwitansi diperbarui (cetak ulang dari tombol Cetak), rekam medis mendapat versi baru, dan koreksi tercatat di jejak audit. Bila gaji bulan itu sudah dicatat ke Pengeluaran, catat ulang dari menu Gaji.',
+            'where' => 'Kasir › rincian tagihan lunas/piutang › Edit transaksi',
             'roles' => 'Owner',
-            'tags' => 'edit ubah koreksi transaksi lunas riwayat harga jumlah diskon pembayaran metode tanggal kwitansi salah input',
+            'tags' => 'edit ubah koreksi transaksi lunas riwayat harga jumlah diskon pembayaran metode tanggal kwitansi salah input piutang sisa kurang bayar',
         ],
         [
             'group' => 'Kasir',

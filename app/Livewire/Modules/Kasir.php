@@ -264,7 +264,7 @@ class Kasir extends Component
         $this->koreksi = null;
     }
 
-    // ── Koreksi transaksi lunas (khusus Owner, InvoiceCorrectionService) ──
+    // ── Koreksi transaksi lunas/piutang (khusus Owner, InvoiceCorrectionService) ──
 
     /** Form koreksi; null = tidak sedang mengedit. */
     public ?array $koreksi = null;
@@ -362,11 +362,16 @@ class Kasir extends Component
 
     public function simpanKoreksi(InvoiceCorrectionService $service): void
     {
-        $result = $service->save($this->koreksiInvoice(), $this->koreksi ?? []);
+        $invoice = $this->koreksiInvoice();
+        $result = $service->save($invoice, $this->koreksi ?? []);
 
-        $this->koreksi = null;
-        $this->resetValidation();
-        $message = 'Transaksi dikoreksi: total '.Format::rupiah($result['total_lama']).' → '.Format::rupiah($result['total_baru']).'. Kwitansi siap dicetak ulang.';
+        if ($result['sisa'] > 0) {
+            $this->tab = 'piutang';
+        } elseif ($this->tab === 'piutang') {
+            $this->tab = 'tagihan';
+        }
+        $this->open($invoice->id); // form koreksi ditutup, form bayar memakai sisa terbaru
+        $message = 'Transaksi dikoreksi: total '.Format::rupiah($result['total_lama']).' → '.Format::rupiah($result['total_baru']).'. '.($result['sisa'] > 0 ? 'Sisa '.Format::rupiah($result['sisa']).' menjadi piutang (tab Piutang). ' : '').'Kwitansi siap dicetak ulang.';
         if ($result['payroll_posted']) {
             $message .= ' Gaji bulan itu sudah dicatat ke Pengeluaran: catat ulang di menu Gaji.';
         }

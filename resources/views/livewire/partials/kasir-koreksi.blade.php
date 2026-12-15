@@ -1,4 +1,4 @@
-{{-- Koreksi transaksi lunas (khusus Owner). Data: $koreksi (form), $invoice, $koreksiProcedures, $koreksiItems, $allMethods. --}}
+{{-- Koreksi transaksi lunas/piutang (khusus Owner). Data: $koreksi (form), $invoice, $koreksiProcedures, $koreksiItems, $allMethods. --}}
 @php
     $kRows = $koreksi['rows'] ?? [];
     $kPays = $koreksi['payments'] ?? [];
@@ -6,10 +6,11 @@
     $kTotal = max(0, $kSubtotal - (int) ($koreksi['discount'] ?? 0));
     $kPaid = (int) collect($kPays)->sum(fn ($p) => (int) ($p['amount'] ?? 0));
     $kDiff = $kTotal - $kPaid;
+    $kPiutang = $kDiff > 0 && ! empty($koreksi['piutang']);
 @endphp
 <div class="mt-4 space-y-4 text-sm" data-koreksi>
     <div class="rounded-xl bg-amber-soft px-3 py-2.5 text-amber-ink">
-        <p class="font-semibold">Edit transaksi lunas</p>
+        <p class="font-semibold">Edit transaksi {{ $invoice->isReceivable() ? 'piutang' : 'lunas' }}</p>
         <p class="mt-0.5 text-xs">Perubahan ikut mengubah bagi hasil/gaji, stok, laporan, dan nominal kwitansi. Tercatat di jejak audit.</p>
     </div>
 
@@ -121,15 +122,42 @@
         </ul>
         <div class="mt-2 flex flex-wrap gap-x-4 gap-y-1">
             <button type="button" wire:click="koreksiTambahBayar" class="text-sm font-medium text-brand-600 hover:underline">+ Tambah pembayaran</button>
-            @if ($kDiff !== 0)
-                <button type="button" wire:click="koreksiSamakan" class="text-sm font-medium text-brand-600 hover:underline">Samakan dengan total</button>
-            @endif
         </div>
         <dl class="mt-2 space-y-1 rounded-xl bg-mist px-3 py-2.5">
             <div class="flex justify-between"><dt class="text-muted">Total pembayaran</dt><dd class="font-semibold">@rupiah($kPaid)</dd></div>
-            <div class="flex justify-between"><dt class="text-muted">Selisih</dt><dd @class(['font-semibold', 'text-rose-ink' => $kDiff !== 0, 'text-brand-600' => $kDiff === 0])>{{ $kDiff === 0 ? 'Sesuai' : ($kDiff > 0 ? 'Kurang '.\App\Support\Format::rupiah($kDiff) : 'Lebih '.\App\Support\Format::rupiah(-$kDiff)) }}</dd></div>
+            <div class="flex justify-between"><dt class="text-muted">{{ $kPiutang ? 'Sisa piutang' : 'Selisih' }}</dt><dd @class(['font-semibold', 'text-amber-ink' => $kPiutang, 'text-rose-ink' => $kDiff !== 0 && ! $kPiutang, 'text-brand-600' => $kDiff === 0])>{{ $kDiff === 0 ? 'Lunas' : ($kDiff > 0 ? ($kPiutang ? '' : 'Kurang ').\App\Support\Format::rupiah($kDiff) : 'Lebih '.\App\Support\Format::rupiah(-$kDiff)) }}</dd></div>
         </dl>
         <x-error for="koreksi.payments" />
+
+        {{-- Bayar kurang dari total: sisanya piutang, atau pembayarannya dilengkapi. --}}
+        @if ($kDiff > 0)
+            <div class="mt-2 space-y-3 rounded-xl border border-line p-3" data-koreksi-sisa>
+                <p class="font-medium">Sisa @rupiah($kDiff) bagaimana?</p>
+                <label class="flex cursor-pointer items-start gap-2.5">
+                    <input type="checkbox" wire:model.live="koreksi.piutang" class="mt-0.5 h-4 w-4 shrink-0">
+                    <span><span class="font-medium">Jadikan piutang</span><span class="block text-xs text-muted">Pasien belum membayar sisanya. Tagihan masuk tab Piutang dan bisa dicicil.</span></span>
+                </label>
+                @if ($kPiutang)
+                    <div>
+                        <label class="label">Jatuh tempo (opsional)</label>
+                        <input type="date" wire:model="koreksi.due" class="input">
+                        <x-error for="koreksi.due" />
+                    </div>
+                    <div>
+                        <label class="label">Catatan piutang (opsional)</label>
+                        <input type="text" wire:model="koreksi.note" maxlength="255" class="input" placeholder="mis. dilunasi saat kontrol">
+                        <x-error for="koreksi.note" />
+                    </div>
+                @else
+                    <div class="border-t border-line pt-3">
+                        <button type="button" wire:click="koreksiSamakan" class="text-left text-sm font-medium text-brand-600 hover:underline">Sudah dibayar penuh: tambahkan @rupiah($kDiff) ke pembayaran</button>
+                        <p class="text-xs text-muted">Hanya bila uangnya memang sudah diterima.</p>
+                    </div>
+                @endif
+            </div>
+        @elseif ($kDiff < 0)
+            <p class="mt-2 text-xs text-rose-ink">Pembayaran melebihi total. Kurangi nominalnya, atau <button type="button" wire:click="koreksiSamakan" class="font-medium underline">samakan dengan total</button>.</p>
+        @endif
     </div>
 
     <div>
@@ -139,7 +167,7 @@
     </div>
 
     <div class="flex flex-col gap-2 sm:flex-row-reverse">
-        <button type="button" wire:click="simpanKoreksi" wire:confirm="Simpan koreksi transaksi {{ $invoice->payerName() }}? Rincian, pembayaran, stok, bagi hasil, dan kwitansi ikut berubah." wire:loading.attr="disabled" class="btn-primary flex-1">Simpan koreksi</button>
+        <button type="button" wire:click="simpanKoreksi" wire:confirm="Simpan koreksi transaksi {{ $invoice->payerName() }}? Rincian, pembayaran, stok, bagi hasil, dan kwitansi ikut berubah.{{ $kPiutang ? ' Sisa '.\App\Support\Format::rupiah($kDiff).' menjadi piutang.' : '' }}" wire:loading.attr="disabled" class="btn-primary flex-1">{{ $kPiutang ? 'Simpan · sisa '.\App\Support\Format::rupiah($kDiff).' jadi piutang' : 'Simpan koreksi' }}</button>
         <button type="button" wire:click="tutupKoreksi" class="btn-ghost">Batal</button>
     </div>
 </div>

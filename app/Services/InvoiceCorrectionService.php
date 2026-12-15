@@ -3,15 +3,18 @@
 namespace App\Services;
 
 use App\Enums\Role;
+use App\Enums\VisitStatus;
 use App\Models\AuditLog;
 use App\Models\Expense;
 use App\Models\Invoice;
 use App\Models\InvoiceItem;
 use App\Models\Item;
+use App\Models\Patient;
 use App\Models\Payment;
 use App\Models\Procedure;
 use App\Models\Receipt;
 use App\Support\BranchContext;
+use App\Support\Format;
 use App\Support\Receipts;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -19,10 +22,10 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Koreksi transaksi yang sudah lunas langsung di Kasir (khusus Owner, 15 Des 2026).
+ * Koreksi transaksi yang sudah lunas atau menjadi piutang langsung di Kasir (khusus Owner, 15 Des 2026).
  *
  * Rincian (harga/jumlah, tambah/hapus baris), diskon, dan pembayaran (metode/nominal/tanggal) boleh diubah.
- * Total pembayaran wajib sama dengan total baru sehingga tagihan tetap Lunas. Stok obat/barang digerakkan sebesar
+ * Total pembayaran sama dengan total baru = Lunas; bila kurang, sisanya harus dipilih menjadi piutang. Stok obat/barang digerakkan sebesar
  * selisihnya, bahan resep tindakan disinkronkan, nominal kwitansi dihitung ulang, rekam medis disnapshot (versi baru),
  * dan semuanya tercatat di audit. Bagi hasil/gaji & laporan ikut otomatis karena dihitung dari rincian & pembayaran.
  */
@@ -32,7 +35,7 @@ class InvoiceCorrectionService
 
     public function canCorrect(?Invoice $invoice): bool
     {
-        return $invoice !== null && $invoice->status === Invoice::STATUS_PAID && $this->context->is(Role::Owner);
+        return $invoice !== null && ($invoice->status === Invoice::STATUS_PAID || $invoice->isReceivable()) && $this->context->is(Role::Owner);
     }
 
     /** Isi awal form koreksi dari tagihan. */
@@ -61,9 +64,20 @@ class InvoiceCorrectionService
             ])->values()->all(),
             'assistant_id' => $invoice->visit?->assistant_id,
             'assistant2_id' => $invoice->visit?->assistant2_id,
+            // Sisa pembayaran dijadikan piutang; tagihan yang memang piutang langsung terisi.
+            'piutang' => $invoice->isReceivable(),
+            'due' => $invoice->isReceivable() ? (string) $invoice->receivable_due?->toDateString() : '',
+            'note' => $invoice->isReceivable() ? (string) $invoice->receivable_note : '',
+            // Data saat form dibuka: cicilan/rincian yang masuk setelahnya tidak boleh tertimpa.
+            'asal' => $this->fingerprint($invoice->items, $invoice->payments),
             'reason' => '',
             'add' => ['type' => 'tindakan', 'ref' => '', 'quantity' => 1],
         ];
+    }
+
+    private function fingerprint(Collection $items, Collection $payments): string
+    {
+        return $items->pluck('id')->sort()->implode(',').'|'.$payments->pluck('id')->sort()->implode(',');
     }
 
     /** Asisten dokter yang boleh dipilih untuk kunjungan tagihan (kosong untuk penjualan langsung). */
@@ -128,11 +142,11 @@ class InvoiceCorrectionService
     /**
      * Simpan koreksi. Mengembalikan ringkasan untuk toast.
      *
-     * @return array{total_lama:int,total_baru:int,payroll_posted:bool}
+     * @return array{total_lama:int,total_baru:int,sisa:int,payroll_posted:bool}
      */
     public function save(Invoice $invoice, array $form): array
     {
-        abort_unless($this->canCorrect($invoice), 403, 'Hanya Owner yang dapat mengoreksi transaksi lunas.');
+        abort_unless($this->canCorrect($invoice), 403, 'Hanya Owner yang dapat mengoreksi transaksi.');
 
         $reason = trim((string) ($form['reason'] ?? ''));
         if ($reason === '') {
@@ -145,7 +159,10 @@ class InvoiceCorrectionService
 
             $oldItems = $invoice->items()->orderBy('id')->get();
             $oldPayments = $invoice->payments()->orderBy('id')->get();
-            $before = ['total' => (int) $invoice->total, 'discount' => (int) $invoice->discount];
+            if (($form['asal'] ?? null) !== $this->fingerprint($oldItems, $oldPayments)) {
+                throw ValidationException::withMessages(['koreksi.payments' => 'Rincian atau pembayaran tagihan ini baru saja berubah. Tekan Batal lalu buka Edit transaksi lagi.']);
+            }
+            $before = ['status' => $invoice->status, 'total' => (int) $invoice->total, 'discount' => (int) $invoice->discount];
 
             $lines = $this->buildLines($invoice, $oldItems, $form['rows'] ?? [], $reason);
             $subtotal = (int) collect($lines)->sum('amount');
@@ -160,7 +177,9 @@ class InvoiceCorrectionService
             }
             $total = $subtotal - $discount;
 
-            $payments = $this->validPayments($form['payments'] ?? [], $oldPayments, $total);
+            $payments = $this->validPayments($form['payments'] ?? [], $oldPayments, $total, (bool) ($form['piutang'] ?? false));
+            $remaining = $total - (int) collect($payments)->sum('amount');
+            [$due, $note] = $remaining > 0 ? $this->receivableData($form) : [null, null];
 
             // Rincian: perbarui baris lama, hapus yang dibuang, tambah baris baru.
             $keep = collect($lines)->pluck('id')->filter()->all();
@@ -177,7 +196,8 @@ class InvoiceCorrectionService
             $invoice->recalculate();
             $this->stock->syncMaterials($invoice);
 
-            $this->savePayments($invoice, $oldPayments, $payments);
+            $this->savePayments($invoice, $oldPayments, $payments, $remaining === 0);
+            $this->saveStatus($invoice, $payments, $remaining, $due, $note);
             $assistants = $this->saveAssistants($invoice, $form);
 
             if ($record = $invoice->visit?->medicalRecord()->first()) {
@@ -186,6 +206,10 @@ class InvoiceCorrectionService
 
             AuditLog::record('tagihan.dikoreksi_owner', $invoice, [
                 'alasan' => $reason,
+                'status_lama' => $before['status'],
+                'status_baru' => $invoice->status,
+                'sisa_piutang' => $remaining,
+                'jatuh_tempo' => $due,
                 'total_lama' => $before['total'],
                 'total_baru' => (int) $invoice->total,
                 'diskon_lama' => $before['discount'],
@@ -197,7 +221,7 @@ class InvoiceCorrectionService
                 'asisten' => $assistants,
             ]);
 
-            return ['invoice' => $invoice, 'total_lama' => $before['total'], 'total_baru' => (int) $invoice->total];
+            return ['invoice' => $invoice, 'total_lama' => $before['total'], 'total_baru' => (int) $invoice->total, 'sisa' => $remaining];
         });
 
         /** @var Invoice $saved */
@@ -302,8 +326,8 @@ class InvoiceCorrectionService
         return $lines;
     }
 
-    /** Validasi baris pembayaran; total wajib sama dengan total baru agar tetap lunas. */
-    private function validPayments(array $rows, Collection $oldPayments, int $total): array
+    /** Validasi baris pembayaran; tidak boleh melebihi total, dan boleh kurang hanya bila sisanya dijadikan piutang. */
+    private function validPayments(array $rows, Collection $oldPayments, int $total, bool $receivable): array
     {
         $out = [];
         foreach (array_values($rows) as $n => $row) {
@@ -330,14 +354,54 @@ class InvoiceCorrectionService
         }
 
         $sum = (int) collect($out)->sum('amount');
-        if ($sum !== $total) {
+        if ($sum > $total) {
+            throw ValidationException::withMessages(['koreksi.payments' => 'Pembayaran lebih '.Format::rupiah($sum - $total).' dari total tagihan. Kurangi nominalnya.']);
+        }
+        if ($sum < $total && ! $receivable) {
             throw ValidationException::withMessages([
-                'koreksi.payments' => 'Total pembayaran Rp '.number_format($sum, 0, ',', '.').' harus sama dengan total tagihan Rp '
-                    .number_format($total, 0, ',', '.').'. Tekan "Samakan dengan total" atau sesuaikan nominalnya.',
+                'koreksi.payments' => 'Pembayaran kurang '.Format::rupiah($total - $sum).'. Centang "Jadikan piutang" bila pasien belum membayar sisanya, atau lengkapi pembayarannya.',
             ]);
         }
 
         return $out;
+    }
+
+    /** Jatuh tempo & catatan piutang dari form (keduanya opsional). */
+    private function receivableData(array $form): array
+    {
+        $due = trim((string) ($form['due'] ?? '')) ?: null;
+        $note = trim((string) ($form['note'] ?? '')) ?: null;
+        if ($due !== null && ! Carbon::hasFormat($due, 'Y-m-d')) {
+            throw ValidationException::withMessages(['koreksi.due' => 'Tanggal jatuh tempo tidak valid.']);
+        }
+        if ($note !== null && mb_strlen($note) > 255) {
+            throw ValidationException::withMessages(['koreksi.note' => 'Catatan maksimal 255 karakter.']);
+        }
+
+        return [$due, $note];
+    }
+
+    /** Status mengikuti sisa tagihan. Menjadi Lunas memicu pemotongan stok bila belum pernah dipotong (Invoice::booted). */
+    private function saveStatus(Invoice $invoice, array $payments, int $remaining, ?string $due, ?string $note): void
+    {
+        if ($remaining > 0) {
+            $invoice->update([
+                'status' => $payments === [] ? Invoice::STATUS_UNPAID : Invoice::STATUS_PARTIAL,
+                'paid_at' => null,
+                'receivable_at' => $invoice->receivable_at ?? now(),
+                'receivable_due' => $due,
+                'receivable_note' => $note,
+            ]);
+        } else {
+            $invoice->update(['status' => Invoice::STATUS_PAID, 'paid_at' => collect($payments)->max('paid_at') ?? $invoice->paid_at ?? now()]);
+        }
+
+        if ($invoice->visit) {
+            if ($payments !== [] && $invoice->items()->where('fee_kind', InvoiceItem::FEE_REGISTRATION)->exists()) {
+                Patient::whereKey($invoice->visit->patient_id)->update(['registration_paid' => true]);
+            }
+            $invoice->visit()->where('status', '!=', VisitStatus::Selesai)->update(['status' => VisitStatus::Selesai, 'completed_at' => now()]);
+        }
     }
 
     /** Stok yang sudah keluar saat lunas digerakkan sebesar selisih jumlah per barang. */
@@ -363,19 +427,20 @@ class InvoiceCorrectionService
         }
     }
 
-    /** Simpan pembayaran, lalu hitung ulang nominal kwitansi; kwitansi cicilan yang kosong dibatalkan. */
-    private function savePayments(Invoice $invoice, Collection $oldPayments, array $payments): void
+    /** Simpan pembayaran, lalu hitung ulang nominal kwitansi; kwitansi yang kosong dibatalkan. Kwitansi utama = pelunasan hanya bila lunas. */
+    private function savePayments(Invoice $invoice, Collection $oldPayments, array $payments, bool $full): void
     {
         $keep = collect($payments)->pluck('id')->filter()->all();
         Payment::whereIn('id', $oldPayments->pluck('id')->diff($keep))->delete();
 
         $invoice->load('receipts');
         $main = $invoice->mainReceipt();
-        if (! $main && $payments !== []) {
-            $main = Receipts::issue($invoice, 0, true);
+        if (! $main && ($payments !== [] || $full)) {
+            $main = Receipts::issue($invoice, 0, $full);
         }
         // Kwitansi lama tanpa nominal & tanpa tautan pembayaran: pembayaran baru juga tanpa tautan (kwitansi = total tagihan).
-        $legacy = $main && $main->amount === null && ! Payment::where('receipt_id', $main->id)->exists();
+        // Bila sisanya jadi piutang, semua pembayaran ditautkan agar kwitansi menampilkan nominal yang benar-benar dibayar.
+        $legacy = $full && $main && $main->amount === null && ! Payment::where('receipt_id', $main->id)->exists();
 
         foreach ($payments as $p) {
             $attrs = ['method' => $p['method'], 'amount' => $p['amount'], 'paid_at' => $p['paid_at']];
@@ -386,24 +451,24 @@ class InvoiceCorrectionService
             }
         }
 
+        if (! $full && $main) {
+            Payment::where('invoice_id', $invoice->id)->whereNull('receipt_id')->update(['receipt_id' => $main->id]);
+        }
+
         foreach (Receipt::where('invoice_id', $invoice->id)->whereNull('voided_at')->get() as $receipt) {
             $linked = Payment::where('receipt_id', $receipt->id);
             if (! (clone $linked)->exists()) {
-                if ($receipt->id !== $main?->id) {
+                if ($receipt->id !== $main?->id || ! $full) {
                     $receipt->update(['voided_at' => now(), 'void_reason' => 'Koreksi transaksi (Owner)']);
                 } elseif ($receipt->amount !== null) {
-                    $receipt->update(['amount' => 0]);
+                    $receipt->update(['amount' => 0, 'is_final' => true]);
                 }
 
                 continue;
             }
-            $receipt->update(['amount' => (int) $linked->sum('amount')]);
+            $receipt->update(['amount' => (int) $linked->sum('amount'), 'is_final' => $full && $receipt->id === $main?->id]);
         }
 
-        $paidAt = collect($payments)->max('paid_at');
-        $invoice->forceFill([
-            'paid' => (int) collect($payments)->sum('amount'),
-            'paid_at' => $paidAt ?? $invoice->paid_at,
-        ])->save();
+        $invoice->forceFill(['paid' => (int) collect($payments)->sum('amount')])->save();
     }
 }

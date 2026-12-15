@@ -363,6 +363,12 @@ it('semua pembayaran dihapus dan jadi piutang: kwitansi dibatalkan', function ()
     expect($this->invoice->fresh()->status)->toBe(Invoice::STATUS_UNPAID)
         ->and($this->invoice->fresh()->isReceivable())->toBeTrue()
         ->and($this->receipt->fresh()->voided_at)->not->toBeNull();
+
+    // Kwitansi batal: satu tombol lihat arsip, tanpa Cetak/PDF/Kirim WA.
+    Livewire::test(Kasir::class)->call('open', $this->invoice->id)
+        ->assertSee('Lihat PDF lama')
+        ->assertDontSee('Cetak kwitansi '.$this->receipt->code)
+        ->assertDontSee('Kirim link kwitansi');
 });
 
 it('kwitansi lama tanpa nominal menampilkan jumlah yang dibayar setelah sisanya jadi piutang', function () {

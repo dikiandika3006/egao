@@ -308,9 +308,17 @@
                 @endif
 
                 @foreach ($invoice->receipts as $r)
+                    {{-- Kwitansi dibatalkan: hanya arsip, tidak dicetak/dikirim ke pasien. --}}
+                    @if ($r->voided_at)
+                        <div wire:key="rcpt-{{ $r->id }}" class="mt-4 flex items-center justify-between gap-3 text-xs text-muted">
+                            <p>Kwitansi {{ $r->code }} · <span class="font-semibold text-rose-ink">Dibatalkan</span> · <span class="line-through">@rupiah($r->paidAmount())</span></p>
+                            <a href="{{ route('kasir.kwitansi', $r) }}" target="_blank" class="shrink-0 font-medium text-brand-600 hover:underline" title="Lihat PDF kwitansi {{ $r->code }} yang dibatalkan">Lihat PDF lama</a>
+                        </div>
+                        @continue
+                    @endif
                     {{-- Kirim WA: chat WA ke nomor pasien tercatat berisi pesan + link sementara kwitansi (Receipt::whatsappUrl). --}}
                     <div wire:key="rcpt-{{ $r->id }}" class="mt-4 grid grid-cols-3 gap-2">
-                        <p class="col-span-3 text-xs text-muted">Kwitansi {{ $r->code }} · <span @class(['font-semibold', 'text-brand-600' => $r->is_final, 'text-amber-ink' => ! $r->is_final])>{{ $r->is_final ? 'Lunas' : 'Cicilan' }}</span> · @rupiah($r->paidAmount())@if ($r->voided_at) · <span class="text-rose-ink">dibatalkan</span>@endif</p>
+                        <p class="col-span-3 text-xs text-muted">Kwitansi {{ $r->code }} · <span @class(['font-semibold', 'text-brand-600' => $r->is_final, 'text-amber-ink' => ! $r->is_final])>{{ $r->is_final ? 'Lunas' : 'Cicilan' }}</span> · @rupiah($r->paidAmount())</p>
                         <a href="{{ route('kasir.kwitansi', $r) }}" target="_blank" class="btn-soft w-full px-2" title="Cetak kwitansi {{ $r->code }}">
                             <svg class="h-4 w-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6 9V3h12v6M6 18H4a1 1 0 0 1-1-1v-6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v6a1 1 0 0 1-1 1h-2M6 14h12v7H6z"/></svg>
                             Cetak

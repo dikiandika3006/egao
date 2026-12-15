@@ -16,6 +16,7 @@ use App\Services\ExamService;
 use App\Services\VisitDoctorService;
 use App\Support\AppointmentRules;
 use App\Support\BranchContext;
+use App\Support\PatientDues;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -351,6 +352,8 @@ class Antrean extends Component
             'transferDoctors' => $this->transfer ? Doctor::where('clinic_id', $this->clinicId())->where('is_active', true)->orderBy('name')->get() : collect(),
             'transferOnDuty' => $transferBranch ? AppointmentRules::doctorsOn($this->clinicId(), $transferBranch->id, $transferDate)->pluck('id')->all() : [],
             'transferWarning' => $transferBranch ? AppointmentRules::hoursWarning($transferBranch, $transferDate, $this->transfer['time'] ?? '') : null,
+            // Pengingat sisa tagihan lama (piutang) pasien yang datang lagi.
+            'dues' => PatientDues::forPatients($this->clinicId(), $list->pluck('patient_id')->push($chosen?->id)),
             'context' => $context,
             'visits' => $list,
             'counts' => $counts,

@@ -28,6 +28,9 @@ class Procedure extends Model
         return $this->hasMany(ProcedurePrice::class);
     }
 
+    /** Tindakan Rp0 untuk kedatangan lanjutan dari tindakan yang sudah ditagih penuh (migrasi 15 Des 2026). */
+    public const CODE_CONTINUATION = 'LANJUT';
+
     /** Resep bahan per 1 tindakan (takaran pecahan, diisi Owner bertahap). */
     public function materials(): HasMany
     {

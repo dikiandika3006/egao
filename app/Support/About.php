@@ -134,6 +134,7 @@ class About
             'rules' => [
                 'Tarif tindakan bisa berupa range (minimal–maksimal) atau satu harga. Harga tindakan bertarif range wajib diisi manual saat tindakan (tidak terisi otomatis); kirim ke kasir ditolak bila belum diisi. Harga tindakan hanya boleh diubah Dokter, Owner, dan Admin/Asisten berizin Rekam medis › Edit + Keuangan saat pemeriksaan (atau lewat Mode edit selama tagihan belum dibayar): di dalam range bebas, di atas maksimal boleh (tercatat di audit), di bawah minimal hanya bila dicentang "Tidak selesai" (atau tindakan bertanda "harga boleh di bawah standar") dengan alasan wajib. Tindakan bertarif terkunci tidak bisa diubah. Potongan harga lain hanya lewat diskon Kasir.',
                 'Biaya admin ditagih di setiap tagihan pemeriksaan yang ada tindakannya (bukan penjualan langsung, tindakan Rp0/garansi, atau cicilan); pasien baru ditambah biaya pendaftaran sekali. Keduanya tidak masuk bagi hasil.',
+                'Tindakan yang dikerjakan dalam beberapa kedatangan ditagih penuh di kedatangan pertama (sisa = piutang, fee dihitung penuh saat itu). Kedatangan berikutnya memakai "Lanjutan perawatan" Rp0 tanpa fee dan tanpa biaya admin.',
                 'Tindakan "Garansi perawatan" bertarif Rp0 terkunci, tanpa bagi hasil dokter dan fee asisten. Tagihan kunjungan bertotal Rp0 langsung lunas dengan kwitansi Rp0.',
                 'Bagi hasil dokter dihitung saat tindakan dikirim ke kasir (tidak menunggu lunas), dari harga setelah diskon dikurangi biaya modal, bahan resep, dan lab. Kenaikan/penurunan harga tercatat di jejak audit.',
                 'Uang duduk dokter per shift hadir (ditandai Owner di Jadwal): kotor tindakan shift di bawah ambang → uang duduk dan fee shift itu 0; sama/lebih → fee %.',
@@ -147,6 +148,7 @@ class About
         [
             'date' => '15 Desember 2026',
             'changes' => [
+                'Pasien yang datang lagi dengan sisa tagihan lama kini diingatkan di Antrean, Pemeriksaan, dan Kasir (tombol "Lunasi sisa"). Tindakan baru "Lanjutan perawatan" Rp0 untuk kedatangan kedua, tanpa biaya admin dan tanpa fee, agar tindakan tidak tertagih dua kali.',
                 'Edit transaksi (khusus Owner): bila pembayaran kurang dari total, sisanya bisa langsung dijadikan piutang lengkap dengan jatuh tempo & catatan. Tagihan yang sudah menjadi piutang juga bisa diedit.',
                 'Kasir (khusus Owner): tombol "Edit transaksi" pada tagihan lunas (termasuk tab Riwayat) untuk mengoreksi harga/jumlah rincian, menambah/menghapus tindakan atau obat/barang, mengganti asisten, mengubah diskon, serta metode, nominal, dan tanggal pembayaran. Stok, bagi hasil/gaji, laporan, dan nominal kwitansi ikut berubah; bila gaji bulan itu sudah dicatat ke Pengeluaran muncul pengingat untuk mencatat ulang.',
                 'Resep: daftar obat dari stok sekarang juga muncul di Mode edit (tagihan sudah dikirim ke kasir, belum dibayar). Jumlah obat dikalikan harga, dan resep yang diubah tersimpan sebagai versi baru rekam medis.',

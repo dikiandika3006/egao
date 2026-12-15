@@ -104,6 +104,24 @@
         <button type="button" wire:click="$set('showHistory', true)" class="link-arrow justify-self-start sm:justify-self-end">Riwayat lintas cabang <span aria-hidden="true">→</span></button>
     </div>
 
+    {{-- Pasien datang lagi dengan sisa tagihan lama: ingatkan agar tindakan yang sama tidak ditagih dua kali. --}}
+    @if ($this->patientDues->isNotEmpty())
+        <div class="mt-4 rounded-xl bg-amber-soft px-5 py-4 text-sm text-amber-ink" data-sisa-tagihan>
+            <p class="font-semibold">Pasien masih punya sisa tagihan</p>
+            <ul class="mt-1 space-y-1">
+                @foreach ($this->patientDues as $due)
+                    <li wire:key="due-{{ $due->id }}" class="flex flex-wrap items-center gap-x-3 gap-y-1">
+                        <span>{{ \App\Support\PatientDues::describe($due) }} · sisa <b>@rupiah($due->outstanding())</b></span>
+                        @if ($continuation && ! collect($procedures)->contains('procedure_id', $continuation->id))
+                            <button type="button" wire:click="tambahLanjutan({{ $due->id }})" class="font-semibold underline">Catat sebagai lanjutan (Rp0)</button>
+                        @endif
+                    </li>
+                @endforeach
+            </ul>
+            <p class="mt-2 text-xs">Bila hari ini hanya melanjutkan tindakan tersebut, jangan pilih tindakannya lagi. Pakai "Lanjutan perawatan" (Rp0); sisanya dilunasi di Kasir.</p>
+        </div>
+    @endif
+
     <div class="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_420px] xl:grid-cols-[minmax(0,1fr)_500px]">
         <div class="min-w-0 space-y-6">
             {{-- Peta gigi (FR-RM-03 … 08) --}}

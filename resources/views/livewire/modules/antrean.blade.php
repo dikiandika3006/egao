@@ -47,6 +47,9 @@
                             @if ($context->isAll()) · {{ $v->branch->shortName() }}@endif
                             @if ($v->scheduled_at) · {{ Format::jam($v->scheduled_at) }}@endif
                         </p>
+                        @foreach (($dues->get($v->patient_id) ?? collect())->where('visit_id', '!=', $v->id) as $due)
+                            <p class="mt-1 text-[12px]" data-sisa-tagihan><span class="pill bg-amber-soft text-amber-ink">Sisa @rupiah($due->outstanding())</span> <span class="text-muted">{{ \App\Support\PatientDues::describe($due) }}</span></p>
+                        @endforeach
                         @if ($v->complaint)<p class="mt-1 text-[12px] italic text-muted">“{{ $v->complaint }}”</p>@endif
                     </div>
                     <div class="text-right">
@@ -110,6 +113,9 @@
                             <div>
                                 <p class="font-semibold">{{ $chosen->name }}</p>
                                 <p class="text-xs text-muted">{{ $chosen->rmCode() }} · {{ $chosen->ageLabel(true) }} @if ($chosen->hasAllergy())<span class="text-rose-ink">• Alergi {{ $chosen->allergies }}</span>@endif</p>
+                                @foreach ($dues->get($chosen->id) ?? [] as $due)
+                                    <p class="mt-1 text-xs text-amber-ink">Sisa tagihan @rupiah($due->outstanding()) · {{ \App\Support\PatientDues::describe($due) }}</p>
+                                @endforeach
                             </div>
                             <button type="button" wire:click="$set('visit.patient_id', null)" class="text-xs text-brand-600 hover:underline">Ganti</button>
                         </div>

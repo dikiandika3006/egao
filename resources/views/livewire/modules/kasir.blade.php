@@ -47,6 +47,29 @@
                     <div class="border-t border-line p-4">{{ $history->links() }}</div>
                 @endif
             @else
+            {{-- Pasien yang datang hari ini dan masih punya sisa tagihan lama (mis. lanjutan perawatan Rp0). --}}
+            @if ($tab === 'tagihan' && $duesToday->isNotEmpty())
+                <div class="border-b border-line bg-amber-soft px-5 py-4" data-sisa-hari-ini>
+                    <p class="text-sm font-semibold text-amber-ink">Datang hari ini, masih punya sisa tagihan ({{ $duesToday->count() }})</p>
+                    <ul class="mt-2 space-y-2">
+                        @foreach ($duesToday as $due)
+                            <li wire:key="sisa-{{ $due->id }}" class="flex flex-wrap items-center gap-3 rounded-xl bg-white px-4 py-3">
+                                <div class="min-w-0 flex-1">
+                                    <p class="font-semibold">{{ $due->payerName() }}</p>
+                                    <p class="mt-0.5 text-[12px] text-muted">{{ \App\Support\PatientDues::describe($due) }}</p>
+                                </div>
+                                <p class="font-semibold">@rupiah($due->outstanding())</p>
+                                @if (in_array($due->id, $payableIds, true))
+                                    <button type="button" wire:click="open({{ $due->id }})" class="btn-primary min-h-9 px-4">Lunasi sisa</button>
+                                @else
+                                    <span class="text-[12px] text-muted">Tagihan cabang {{ $due->branch->shortName() }}</span>
+                                @endif
+                            </li>
+                        @endforeach
+                    </ul>
+                    <p class="mt-2 text-xs text-muted">Belum bisa membayar? Biarkan saja, sisanya tetap di tab Piutang.</p>
+                </div>
+            @endif
             <ul class="divide-y divide-line">
                 @forelse (match ($tab) { 'lunas' => $paidToday, 'piutang' => $receivables, default => $pending } as $inv)
                     <li wire:key="i-{{ $inv->id }}" @class(['flex items-center', 'bg-leaf-50' => $invoice?->id === $inv->id])>
@@ -114,6 +137,16 @@
                     </div>
                     <button type="button" wire:click="close" class="btn-ghost min-h-9 px-3" aria-label="Tutup">✕</button>
                 </div>
+
+                @if ($otherDues->isNotEmpty())
+                    <div class="mt-3 space-y-1 rounded-xl bg-amber-soft px-3 py-2.5 text-sm text-amber-ink">
+                        <p class="font-semibold">Pasien ini punya sisa tagihan lain</p>
+                        @foreach ($otherDues as $due)
+                            <p wire:key="lain-{{ $due->id }}" class="text-xs">{{ \App\Support\PatientDues::describe($due) }} · <b>@rupiah($due->outstanding())</b>
+                                @if (in_array($due->id, $payableIds, true))<button type="button" wire:click="open({{ $due->id }})" class="ml-1 font-semibold underline">Buka</button>@else · cabang {{ $due->branch->shortName() }}@endif</p>
+                        @endforeach
+                    </div>
+                @endif
 
                 @if ($koreksi && $canCorrect)
                     @include('livewire.partials.kasir-koreksi')

@@ -12,6 +12,7 @@ use App\Models\Visit;
 use App\Services\ExamService;
 use App\Support\BranchContext;
 use App\Support\Format;
+use App\Support\PatientDues;
 use App\Support\TreatmentSuggestions;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -724,6 +725,34 @@ class Exam extends Component
         $this->resetErrorBag('procedures');
     }
 
+    /** Sisa tagihan lama pasien (piutang), tanpa tagihan kunjungan ini. */
+    #[Computed]
+    public function patientDues(): Collection
+    {
+        return PatientDues::forPatient((int) auth()->user()->clinic_id, $this->visit->patient_id, (int) $this->visitId);
+    }
+
+    /** Tindakan "Lanjutan perawatan" Rp0 yang tersedia di cabang ini. */
+    private function continuationProcedure(): ?Procedure
+    {
+        return $this->procedureOptions->firstWhere('code', Procedure::CODE_CONTINUATION);
+    }
+
+    /** Catat kunjungan ini sebagai lanjutan tindakan di tagihan lama (Rp0), agar tindakannya tidak tertagih dua kali. */
+    public function tambahLanjutan(int $invoiceId): void
+    {
+        $this->authorizeBilling();
+        $invoice = $this->patientDues->firstWhere('id', $invoiceId);
+        $procedure = $this->continuationProcedure();
+        if (! $invoice || ! $procedure || collect($this->procedures)->contains('procedure_id', $procedure->id)) {
+            return;
+        }
+
+        $this->procedures[] = $this->newRow($procedure->id, PatientDues::mainItem($invoice)?->tooth, 1);
+        $this->reset('zeroPriceConfirmed');
+        $this->resetErrorBag('procedures');
+    }
+
     /** Baris tindakan baru seperti nota: tarif tunggal langsung terisi di kolom harga; tarif range kosong (wajib diisi); terkunci tidak diisi. */
     private function newRow(int $procedureId, ?string $tooth, int $quantity): array
     {
@@ -881,9 +910,10 @@ class Exam extends Component
         $this->savedHash = $this->formHash();
 
         $paidZero = $this->visit->fresh('invoice')->invoice?->status === \App\Models\Invoice::STATUS_PAID;
-        session()->flash('status', $paidZero
-            ? 'Rekam medis tersimpan. Tagihan Rp0 (garansi) langsung lunas, kwitansi bisa dicetak di Kasir.'
-            : 'Rekam medis tersimpan dan tagihan terkirim ke kasir '.$this->visit->branch->name.'.');
+        session()->flash('status', ($paidZero
+            ? 'Rekam medis tersimpan. Tagihan Rp0 langsung lunas, kwitansi bisa dicetak di Kasir.'
+            : 'Rekam medis tersimpan dan tagihan terkirim ke kasir '.$this->visit->branch->name.'.')
+            .($this->patientDues->isNotEmpty() ? ' Pasien masih punya sisa tagihan lama, arahkan ke kasir.' : ''));
 
         return $this->redirectRoute('rekam-medis', navigate: true);
     }
@@ -973,7 +1003,7 @@ class Exam extends Component
         $this->savedHash = $this->formHash();
         unset($this->visit, $this->billingEditable, $this->canEditSentBilling, $this->canEditPrice, $this->canGiveDiscount);
         $this->dispatch('toast', message: $this->visit->invoice?->status === \App\Models\Invoice::STATUS_PAID
-            ? 'Tagihan Rp0 (garansi) langsung lunas, kwitansi bisa dicetak di Kasir.'
+            ? 'Tagihan Rp0 langsung lunas, kwitansi bisa dicetak di Kasir.'
             : 'Tagihan diperbarui. Kasir melihat total terbaru.');
     }
 
@@ -1078,6 +1108,7 @@ class Exam extends Component
             'lower' => $this->dentition === 'adult' ? self::LOWER_ADULT : self::LOWER_CHILD,
             'findingsByTooth' => collect($this->findings)->groupBy('tooth'),
             'surfaces' => ToothFinding::SURFACES,
+            'continuation' => $this->billingEditable ? $this->continuationProcedure() : null,
             'lastVisit' => $this->history->first(),
         ])->title('Pemeriksaan '.$visit->patient->name)
             ->layoutData(['breadcrumb' => ['Operasional', 'Rekam medis', 'Kunjungan'], 'active' => 'rekam-medis']);

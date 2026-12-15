@@ -12,14 +12,17 @@ use App\Models\InvoiceItem;
 use App\Models\Patient;
 use App\Models\Payment;
 use App\Models\Receipt;
+use App\Models\Visit;
 use App\Enums\Role;
 use App\Services\ExamService;
 use App\Services\InvoiceCorrectionService;
 use App\Support\BranchContext;
 use App\Support\Format;
+use App\Support\PatientDues;
 use App\Support\Receipts;
 use App\Support\Settings;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -688,6 +691,30 @@ class Kasir extends Component
             ->when($context->id(), fn ($q) => $q->where('branch_id', $context->id()), fn ($q) => $q->whereIn('branch_id', $context->options()->pluck('id')));
     }
 
+    /**
+     * Sisa tagihan lama pasien yang hari ini sudah selesai ditangani dokter. Tagihan lanjutan Rp0 langsung lunas sehingga
+     * pasiennya tidak ada di daftar tunggu; tanpa daftar ini ia bisa pulang tanpa ditagih. Hilang setelah membayar hari ini.
+     *
+     * @return Collection<int, Invoice>
+     */
+    private function duesToday(BranchContext $context): Collection
+    {
+        $visits = Visit::query()->forBranch($context->id())->whereIn('branch_id', $context->options()->pluck('id'))
+            ->whereDate('visit_date', today())
+            ->whereIn('status', [VisitStatus::MenungguPembayaran, VisitStatus::Selesai])
+            ->get(['id', 'patient_id']);
+
+        return PatientDues::forPatients($this->clinicId(), $visits->pluck('patient_id'))->flatten(1)
+            ->reject(fn (Invoice $i) => $visits->contains('id', $i->visit_id) || $i->payments->contains(fn ($p) => $p->paid_at?->isToday()))
+            ->values();
+    }
+
+    /** Tagihan berada di cabang yang sedang dibuka, jadi bisa dibayar di sini. */
+    private function payableHere(Invoice $invoice, BranchContext $context): bool
+    {
+        return $context->id() ? (int) $invoice->branch_id === $context->id() : $context->options()->contains('id', $invoice->branch_id);
+    }
+
     public function render(BranchContext $context)
     {
         $open = $this->query()
@@ -720,7 +747,16 @@ class Kasir extends Component
             ? $this->history()->with(['visit.patient', 'patient', 'branch', 'receipts'])->latest('paid_at')->paginate(25)
             : null;
 
+        $duesToday = $this->duesToday($context);
+        // Sisa tagihan lain milik pasien yang tagihannya sedang dibuka.
+        $otherDues = $invoice?->payerPatient()
+            ? PatientDues::forPatient($this->clinicId(), $invoice->payerPatient()->id)->where('id', '!=', $invoice->id)->values()
+            : collect();
+
         return $this->page('kasir', 'livewire.modules.kasir', [
+            'duesToday' => $duesToday,
+            'otherDues' => $otherDues,
+            'payableIds' => $duesToday->concat($otherDues)->filter(fn (Invoice $i) => $this->payableHere($i, $context))->pluck('id')->all(),
             'context' => $context,
             'history' => $history,
             'historyTotal' => $history ? (int) $this->history()->sum('total') : 0,

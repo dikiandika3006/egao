@@ -488,6 +488,14 @@ class Faq
         ],
         [
             'group' => 'Kasir',
+            'q' => 'Bagaimana mencatat tindakan yang dikerjakan dan dibayar dalam dua kedatangan (mis. crown)?',
+            'a' => 'Kedatangan pertama: dokter mencatat tindakan dengan harga penuh, lalu Kasir menerima pembayaran yang ada dan memilih "Jadikan piutang" untuk sisanya. Kedatangan kedua: daftarkan pasien di Antrean seperti biasa; label "Sisa Rp…" muncul di namanya. Di pemeriksaan, jangan pilih tindakan yang sama lagi; tekan "Catat sebagai lanjutan (Rp0)" pada kotak sisa tagihan, atau pilih tindakan "Lanjutan perawatan". Setelah dikirim, tagihan Rp0 langsung lunas tanpa biaya admin, dan sisa tagihan lama muncul di Kasir › Menunggu pembayaran pada kotak "Datang hari ini, masih punya sisa tagihan". Tekan "Lunasi sisa" untuk menerima pembayarannya. Tindakan baru di kedatangan kedua tetap ditagih terpisah seperti biasa. Bagi hasil dokter dan fee asisten dihitung penuh di kedatangan pertama; "Lanjutan perawatan" tidak memberi fee. Tagihan cabang lain hanya bisa dibayar di cabang tersebut. Pasien yang hanya datang membayar tidak perlu masuk antrean: buka langsung dari tab Piutang.',
+            'where' => 'Antrean, Rekam medis › Pemeriksaan, Kasir',
+            'roles' => 'Dokter, Admin, Owner',
+            'tags' => 'lanjutan perawatan crown dua kali kunjungan kedua tahap sisa tagihan piutang lunasi dp rp0',
+        ],
+        [
+            'group' => 'Kasir',
             'q' => 'Di mana melihat piutang / cicilan pasien?',
             'a' => 'Bila pasien pulang belum lunas, buka tagihannya di Kasir. Isi pembayaran yang diterima sekarang (boleh Rp0), lalu buka "Jadikan piutang". Isi jatuh tempo dan catatan bila perlu (keduanya opsional), lalu tekan "Simpan sebagai piutang". Kunjungan menjadi selesai dan tagihan pindah ke tab "Piutang". Bila ada pembayaran, kwitansi "Pembayaran sebagian" terbit. Tab Piutang juga memuat sisa tagihan dari hari sebelumnya. Isinya: tanggal, umur (hari), yang sudah dibayar, jatuh tempo (merah bila lewat), catatan, dan total piutang. Urutannya mulai dari jatuh tempo terdekat. Untuk mencicil, klik tagihannya lalu tekan "Terima pembayaran". Tiap cicilan mendapat kwitansi sendiri, dan pelunasan mendapat kwitansi lunas. Jatuh tempo dan catatan bisa diubah di "Ubah jatuh tempo / catatan piutang". Hanya pengguna berizin Edit Kasir yang bisa menjadikan piutang. Fee dokter tidak menunggu pelunasan.',
             'where' => 'Kasir › Piutang',

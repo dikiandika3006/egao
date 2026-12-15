@@ -67,6 +67,24 @@
         </details>
     </div>
 
+    @if ($invoice->visit)
+        <div>
+            <h3 class="eyebrow">Asisten (maks. 2)</h3>
+            <div class="mt-2 grid grid-cols-2 gap-2">
+                @foreach (['assistant_id' => 'Asisten 1', 'assistant2_id' => 'Asisten 2'] as $field => $label)
+                    <select wire:model="koreksi.{{ $field }}" class="input" aria-label="{{ $label }}">
+                        <option value="">{{ $label }}: tidak ada</option>
+                        @foreach ($koreksiAssistants as $a)
+                            <option value="{{ $a->id }}">{{ $a->name }}{{ $a->is_active ? '' : ' (nonaktif)' }}</option>
+                        @endforeach
+                    </select>
+                @endforeach
+            </div>
+            <p class="mt-1 text-xs text-muted">Dasar fee asisten di Gaji.</p>
+            <x-error for="koreksi.assistant_id" /><x-error for="koreksi.assistant2_id" />
+        </div>
+    @endif
+
     <div>
         <h3 class="eyebrow">Diskon</h3>
         <div class="mt-2 grid grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] gap-2">

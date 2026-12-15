@@ -255,3 +255,32 @@ it('penjualan langsung: tidak bisa menambah tindakan', function () {
         ->call('koreksiTambahBaris')
         ->assertHasErrors('koreksi.add.ref');
 });
+
+it('owner mengganti asisten kunjungan lewat Edit transaksi', function () {
+    koreksiLogin('owner', 'owner', $this->batu);
+    $mk = fn ($n) => \App\Models\Employee::create(['clinic_id' => $this->doctor->clinic_id, 'primary_branch_id' => $this->visit->branch_id, 'name' => $n, 'position' => 'Asisten dokter', 'is_active' => true])->id;
+    [$a, $b] = [$mk('Asisten Uji A'), $mk('Asisten Uji B')];
+    $this->visit->update(['assistant_id' => $a, 'assistant2_id' => null]);
+
+    Livewire::test(Kasir::class)
+        ->call('open', $this->invoice->id)
+        ->call('bukaKoreksi')
+        ->assertSet('koreksi.assistant_id', $a)
+        ->set('koreksi.assistant_id', $b)
+        ->set('koreksi.assistant2_id', $a)
+        ->set('koreksi.reason', 'Asisten salah input')
+        ->call('simpanKoreksi')
+        ->assertHasNoErrors();
+
+    expect($this->visit->fresh()->assistant_id)->toBe($b)
+        ->and($this->visit->fresh()->assistant2_id)->toBe($a);
+
+    // Asisten 1 dan 2 tidak boleh sama.
+    Livewire::test(Kasir::class)
+        ->call('open', $this->invoice->id)
+        ->call('bukaKoreksi')
+        ->set('koreksi.assistant2_id', $b)
+        ->set('koreksi.reason', 'Uji')
+        ->call('simpanKoreksi')
+        ->assertHasErrors('koreksi.assistant2_id');
+});

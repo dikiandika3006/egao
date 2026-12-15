@@ -59,9 +59,51 @@ class InvoiceCorrectionService
                 'amount' => (int) $p->amount,
                 'paid_at' => $p->paid_at?->format('Y-m-d\TH:i'),
             ])->values()->all(),
+            'assistant_id' => $invoice->visit?->assistant_id,
+            'assistant2_id' => $invoice->visit?->assistant2_id,
             'reason' => '',
             'add' => ['type' => 'tindakan', 'ref' => '', 'quantity' => 1],
         ];
+    }
+
+    /** Asisten dokter yang boleh dipilih untuk kunjungan tagihan (kosong untuk penjualan langsung). */
+    public function assistantOptions(Invoice $invoice): Collection
+    {
+        return $invoice->visit ? app(ExamService::class)->assistantOptions($invoice->visit) : collect();
+    }
+
+    /** Ubah asisten pendamping kunjungan (dasar fee asisten di Gaji). Mengembalikan [lama, baru] bila berubah. */
+    private function saveAssistants(Invoice $invoice, array $form): ?array
+    {
+        $visit = $invoice->visit;
+        if (! $visit || (! array_key_exists('assistant_id', $form) && ! array_key_exists('assistant2_id', $form))) {
+            return null;
+        }
+
+        $toId = fn ($v) => filled($v) ? (int) $v : null;
+        $first = $toId($form['assistant_id'] ?? null);
+        $second = $toId($form['assistant2_id'] ?? null);
+        if ($first === null) {
+            [$first, $second] = [$second, null];
+        }
+        if ($first !== null && $first === $second) {
+            throw ValidationException::withMessages(['koreksi.assistant2_id' => 'Asisten 2 tidak boleh sama dengan asisten 1.']);
+        }
+        $options = $this->assistantOptions($invoice);
+        foreach (['koreksi.assistant_id' => $first, 'koreksi.assistant2_id' => $second] as $field => $id) {
+            if ($id !== null && ! $options->contains('id', $id)) {
+                throw ValidationException::withMessages([$field => 'Pilih asisten berjabatan "Asisten dokter" di cabang ini.']);
+            }
+        }
+
+        $before = [$visit->assistant_id, $visit->assistant2_id];
+        if ($before === [$first, $second]) {
+            return null;
+        }
+        $visit->update(['assistant_id' => $first, 'assistant2_id' => $second]);
+        AuditLog::record('visit.assistant.updated', $visit, ['before' => $before, 'after' => [$first, $second], 'oleh' => 'koreksi kasir']);
+
+        return ['lama' => $before, 'baru' => [$first, $second]];
     }
 
     /** Tindakan aktif yang punya tarif di cabang tagihan (untuk tambah baris). */
@@ -136,6 +178,7 @@ class InvoiceCorrectionService
             $this->stock->syncMaterials($invoice);
 
             $this->savePayments($invoice, $oldPayments, $payments);
+            $assistants = $this->saveAssistants($invoice, $form);
 
             if ($record = $invoice->visit?->medicalRecord()->first()) {
                 app(ExamService::class)->snapshot($record, 'Koreksi transaksi di Kasir (Owner): '.$reason);
@@ -151,6 +194,7 @@ class InvoiceCorrectionService
                 'rincian_baru' => $invoice->items()->get()->map(fn ($i) => "{$i->name} ×{$i->quantity} @{$i->unit_price}")->all(),
                 'bayar_lama' => $oldPayments->map(fn ($p) => "{$p->method} {$p->amount} {$p->paid_at?->format('Y-m-d H:i')}")->all(),
                 'bayar_baru' => $invoice->payments()->get()->map(fn ($p) => "{$p->method} {$p->amount} {$p->paid_at?->format('Y-m-d H:i')}")->all(),
+                'asisten' => $assistants,
             ]);
 
             return ['invoice' => $invoice, 'total_lama' => $before['total'], 'total_baru' => (int) $invoice->total];

@@ -745,7 +745,8 @@ class Kasir extends Component
             'totalToday' => $paidToday->sum('total'),
             'canCorrect' => app(InvoiceCorrectionService::class)->canCorrect($invoice),
             'koreksiProcedures' => $this->koreksi && $invoice ? app(InvoiceCorrectionService::class)->procedureOptions($invoice) : collect(),
-            'koreksiItems' => $this->koreksi && $invoice ? app(InvoiceCorrectionService::class)->itemOptions($invoice) : collect(),
+            'koreksiAssistants' => $this->koreksi && $invoice ? app(InvoiceCorrectionService::class)->assistantOptions($invoice) : collect(),
+            'koreksiItems' =>$this->koreksi && $invoice ? app(InvoiceCorrectionService::class)->itemOptions($invoice) : collect(),
         ]);
     }
 }

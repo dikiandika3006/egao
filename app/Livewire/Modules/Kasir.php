@@ -14,6 +14,7 @@ use App\Models\Payment;
 use App\Models\Receipt;
 use App\Enums\Role;
 use App\Services\ExamService;
+use App\Services\InvoiceCorrectionService;
 use App\Support\BranchContext;
 use App\Support\Format;
 use App\Support\Receipts;
@@ -135,6 +136,7 @@ class Kasir extends Component
     {
         $invoice = $this->query()->findOrFail($id);
         $this->selected = $invoice->id;
+        $this->koreksi = null;
         $this->resetValidation();
         $this->pay = [
             'discount' => (int) $invoice->discount,
@@ -259,6 +261,116 @@ class Kasir extends Component
     public function close(): void
     {
         $this->selected = null;
+        $this->koreksi = null;
+    }
+
+    // ── Koreksi transaksi lunas (khusus Owner, InvoiceCorrectionService) ──
+
+    /** Form koreksi; null = tidak sedang mengedit. */
+    public ?array $koreksi = null;
+
+    private function koreksiInvoice(): Invoice
+    {
+        $invoice = $this->query()->findOrFail($this->selected);
+        abort_unless(app(InvoiceCorrectionService::class)->canCorrect($invoice), 403);
+
+        return $invoice;
+    }
+
+    public function bukaKoreksi(): void
+    {
+        $this->resetValidation();
+        $this->koreksi = app(InvoiceCorrectionService::class)->formFor($this->koreksiInvoice());
+    }
+
+    public function tutupKoreksi(): void
+    {
+        $this->koreksi = null;
+        $this->resetValidation();
+    }
+
+    /** Tambah baris tindakan / obat-barang ke form koreksi (belum disimpan). */
+    public function koreksiTambahBaris(): void
+    {
+        $invoice = $this->koreksiInvoice();
+        $add = $this->koreksi['add'] ?? [];
+        $qty = max(1, min(999, (int) ($add['quantity'] ?? 1)));
+        $service = app(InvoiceCorrectionService::class);
+
+        if (($add['type'] ?? '') === 'tindakan') {
+            $procedure = $service->procedureOptions($invoice)->firstWhere('id', (int) ($add['ref'] ?? 0));
+            if (! $procedure) {
+                throw ValidationException::withMessages(['koreksi.add.ref' => 'Pilih tindakan.']);
+            }
+            $row = ['procedure_id' => $procedure->id, 'item_id' => null, 'name' => $procedure->name, 'unit_price' => $procedure->rangeFor($invoice->branch_id)[0]];
+        } else {
+            $item = $service->itemOptions($invoice)->firstWhere('id', (int) ($add['ref'] ?? 0));
+            if (! $item) {
+                throw ValidationException::withMessages(['koreksi.add.ref' => 'Pilih obat/barang.']);
+            }
+            $row = ['procedure_id' => null, 'item_id' => $item->id, 'name' => $item->name, 'unit_price' => (int) $item->sell_price];
+        }
+
+        $this->koreksi['rows'][] = $row + ['k' => 'n'.uniqid(), 'id' => null, 'quantity' => $qty];
+        $this->koreksi['add'] = ['type' => $add['type'] ?? 'tindakan', 'ref' => '', 'quantity' => 1];
+    }
+
+    public function koreksiHapusBaris(int $index): void
+    {
+        unset($this->koreksi['rows'][$index]);
+        $this->koreksi['rows'] = array_values($this->koreksi['rows'] ?? []);
+    }
+
+    public function koreksiTambahBayar(): void
+    {
+        $this->koreksi['payments'][] = [
+            'k' => 'n'.uniqid(), 'id' => null, 'method' => array_key_first(Settings::paymentMethods()) ?? 'tunai',
+            'amount' => max(0, $this->koreksiSelisih()), 'paid_at' => now()->format('Y-m-d\TH:i'),
+        ];
+    }
+
+    public function koreksiHapusBayar(int $index): void
+    {
+        unset($this->koreksi['payments'][$index]);
+        $this->koreksi['payments'] = array_values($this->koreksi['payments'] ?? []);
+    }
+
+    /** Selisih total baru − total pembayaran di form. */
+    private function koreksiSelisih(): int
+    {
+        $subtotal = collect($this->koreksi['rows'] ?? [])->sum(fn ($r) => (int) ($r['quantity'] ?? 0) * (int) ($r['unit_price'] ?? 0));
+        $total = max(0, $subtotal - (int) ($this->koreksi['discount'] ?? 0));
+
+        return $total - (int) collect($this->koreksi['payments'] ?? [])->sum(fn ($p) => (int) ($p['amount'] ?? 0));
+    }
+
+    /** Selisih dimasukkan ke pembayaran terakhir (atau baris baru bila belum ada). */
+    public function koreksiSamakan(): void
+    {
+        $diff = $this->koreksiSelisih();
+        $last = array_key_last($this->koreksi['payments'] ?? []);
+        if ($diff === 0) {
+            return;
+        }
+        if ($last === null) {
+            $this->koreksiTambahBayar();
+
+            return;
+        }
+        $this->koreksi['payments'][$last]['amount'] = max(0, (int) $this->koreksi['payments'][$last]['amount'] + $diff);
+    }
+
+    public function simpanKoreksi(InvoiceCorrectionService $service): void
+    {
+        $result = $service->save($this->koreksiInvoice(), $this->koreksi ?? []);
+
+        $this->koreksi = null;
+        $this->resetValidation();
+        $message = 'Transaksi dikoreksi: total '.Format::rupiah($result['total_lama']).' → '.Format::rupiah($result['total_baru']).'. Kwitansi siap dicetak ulang.';
+        if ($result['payroll_posted']) {
+            $message .= ' Gaji bulan itu sudah dicatat ke Pengeluaran: catat ulang di menu Gaji.';
+        }
+        $this->toast($message);
     }
 
     /**
@@ -631,6 +743,9 @@ class Kasir extends Component
                     ->with(['stocks' => fn ($q) => $q->where('branch_id', $invoice->branch_id)])->orderBy('category')->orderBy('name')->get()
                 : collect(),
             'totalToday' => $paidToday->sum('total'),
+            'canCorrect' => app(InvoiceCorrectionService::class)->canCorrect($invoice),
+            'koreksiProcedures' => $this->koreksi && $invoice ? app(InvoiceCorrectionService::class)->procedureOptions($invoice) : collect(),
+            'koreksiItems' => $this->koreksi && $invoice ? app(InvoiceCorrectionService::class)->itemOptions($invoice) : collect(),
         ]);
     }
 }

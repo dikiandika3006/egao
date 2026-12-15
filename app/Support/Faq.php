@@ -464,6 +464,14 @@ class Faq
         ],
         [
             'group' => 'Kasir',
+            'q' => 'Bagaimana mengedit transaksi yang sudah lunas?',
+            'a' => 'Khusus Owner. Buka Kasir, klik tagihan yang sudah lunas (tab Lunas hari ini atau Riwayat), lalu tekan "Edit transaksi" di bawah total. Anda bisa mengubah jumlah & harga tiap rincian, menghapus baris, menambah tindakan atau obat/barang, mengubah diskon, serta mengubah metode, nominal, dan tanggal pembayaran (atau menambah/menghapus pembayaran). Total pembayaran harus sama dengan total baru; tekan "Samakan dengan total" untuk mengisi selisihnya ke pembayaran terakhir. Isi alasan koreksi lalu Simpan koreksi. Stok obat/barang menyesuaikan selisihnya, bagi hasil dokter & fee asisten mengikuti harga baru, nominal kwitansi diperbarui (cetak ulang dari tombol Cetak), rekam medis mendapat versi baru, dan koreksi tercatat di jejak audit. Bila gaji bulan itu sudah dicatat ke Pengeluaran, catat ulang dari menu Gaji.',
+            'where' => 'Kasir › rincian tagihan lunas › Edit transaksi',
+            'roles' => 'Owner',
+            'tags' => 'edit ubah koreksi transaksi lunas riwayat harga jumlah diskon pembayaran metode tanggal kwitansi salah input',
+        ],
+        [
+            'group' => 'Kasir',
             'q' => 'Kapan biaya admin dan biaya pendaftaran ditagih?',
             'a' => '"Biaya admin" (bawaan Rp5.000) otomatis masuk setiap tagihan pemeriksaan yang ada tindakannya. Pasien baru juga kena "Biaya pendaftaran" (bawaan Rp5.000) sekali saja, jadi kunjungan pertamanya Rp10.000; setelah tagihan itu dibayar, pasien tercatat sebagai pasien lama. Semua pasien yang sudah ada sebelum 27 Nov 2026 (termasuk impor Assist.id) dianggap pasien lama. Tidak ada biaya admin untuk penjualan langsung, tindakan Rp0 (garansi), atau pembayaran cicilan. Biaya admin tidak masuk bagi hasil dokter. Bila pasien ternyata pasien lama, tekan ✕ pada baris "Biaya pendaftaran" di Kasir sebelum ada pembayaran: pasien dicatat sebagai pasien lama dan tidak ditagih pendaftaran lagi. Nominal diatur di Master data › Tarif gaji & bagi hasil (0 = tidak dipakai).',
             'where' => 'Kasir',

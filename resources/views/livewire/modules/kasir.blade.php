@@ -115,6 +115,9 @@
                     <button type="button" wire:click="close" class="btn-ghost min-h-9 px-3" aria-label="Tutup">✕</button>
                 </div>
 
+                @if ($koreksi && $canCorrect)
+                    @include('livewire.partials.kasir-koreksi')
+                @else
                 <ul class="mt-4 divide-y divide-line text-sm">
                     @foreach ($invoice->items as $i)
                         <li class="flex justify-between gap-3 py-2.5">
@@ -167,6 +170,14 @@
                         <div class="flex justify-between font-semibold"><dt>Sisa</dt><dd>@rupiah($invoice->outstanding())</dd></div>
                     @endif
                 </dl>
+
+                {{-- Khusus Owner: koreksi transaksi lunas (rincian, diskon, pembayaran) — InvoiceCorrectionService. --}}
+                @if ($canCorrect)
+                    <button type="button" wire:click="bukaKoreksi" class="btn-soft mt-3 w-full" title="Khusus Owner: ubah rincian, diskon, dan pembayaran transaksi ini">
+                        <svg class="h-4 w-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/></svg>
+                        Edit transaksi
+                    </button>
+                @endif
 
                 @if ($invoice->isReceivable())
                     <div @class(['mt-3 rounded-xl px-3 py-2.5 text-sm', 'bg-rose-soft text-rose-ink' => $invoice->isOverdue(), 'bg-amber-soft text-amber-ink' => ! $invoice->isOverdue()])>
@@ -324,6 +335,7 @@
                         </button>
                         <p class="mt-1 text-center text-[11px] text-muted">Khusus Owner · stok kembali · kunjungan & rekam medis ikut terhapus</p>
                     </div>
+                @endif
                 @endif
             </aside>
         @endif
